@@ -23,7 +23,6 @@ class _SettingsPageState extends State<_SettingsPage> {
   bool _loading = true;
 
   bool _dataSaver = false;
-  bool _personalizedSuggestions = false;
 
   bool _expiryNotifications = true;
   bool _recipeNotifications = true;
@@ -39,9 +38,6 @@ class _SettingsPageState extends State<_SettingsPage> {
   Future<void> _loadPreferences() async {
     final dataSaver = await _preferences.getDataSaver();
 
-    final personalizedSuggestions = await _preferences
-        .getPersonalizedSuggestions();
-
     final expiryNotifications = await _preferences.getExpiryNotifications();
 
     final recipeNotifications = await _preferences.getRecipeNotifications();
@@ -56,16 +52,10 @@ class _SettingsPageState extends State<_SettingsPage> {
 
     setState(() {
       _dataSaver = dataSaver;
-      _personalizedSuggestions = personalizedSuggestions;
-
       _expiryNotifications = expiryNotifications;
-
       _recipeNotifications = recipeNotifications;
-
       _shoppingNotifications = shoppingNotifications;
-
       _expiryWarningDays = expiryWarningDays;
-
       _loading = false;
     });
   }
@@ -86,14 +76,6 @@ class _SettingsPageState extends State<_SettingsPage> {
     });
 
     await _preferences.setDataSaver(value);
-  }
-
-  Future<void> _changePersonalizedSuggestions(bool value) async {
-    setState(() {
-      _personalizedSuggestions = value;
-    });
-
-    await _preferences.setPersonalizedSuggestions(value);
   }
 
   Future<void> _changeExpiryNotifications(bool value) async {
@@ -162,14 +144,6 @@ class _SettingsPageState extends State<_SettingsPage> {
         value: _dataSaver,
         onChanged: _changeDataSaver,
       ),
-      _settingSwitch(
-        title: 'Sugestões personalizadas',
-        subtitleText:
-            'Usa os produtos da despensa para '
-            'sugerir receitas mais adequadas.',
-        value: _personalizedSuggestions,
-        onChanged: _changePersonalizedSuggestions,
-      ),
     ];
   }
 
@@ -184,8 +158,7 @@ class _SettingsPageState extends State<_SettingsPage> {
         enabled: _expiryNotifications,
         title: Text('Avisar com antecedência', style: type(12)),
         subtitle: Text(
-          'Escolha quantos dias antes '
-          'do vencimento.',
+          'Escolha quantos dias antes do vencimento.',
           style: type(11, color: muted),
         ),
         trailing: DropdownButton<int>(
@@ -233,10 +206,8 @@ class _SettingsPageState extends State<_SettingsPage> {
         return [
           subtitle(
             widget.notifications
-                ? 'Escolha os alertas que '
-                      'quer receber.'
-                : 'Personalize sua experiência '
-                      'no Chefim.',
+                ? 'Escolha os alertas que quer receber.'
+                : 'Personalize sua experiência no Chefim.',
           ),
           if (_loading)
             Padding(

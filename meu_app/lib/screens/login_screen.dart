@@ -1,3 +1,4 @@
+
 part of '../main.dart';
 
 extension _LoginScreen on _ChefimShellState {
@@ -13,10 +14,20 @@ extension _LoginScreen on _ChefimShellState {
       builder: (pageContext, refresh) => [
         const SizedBox(height: 12),
         Center(
-          child: badge(Icons.lock_outline, softGreen, darkGreen, size: 52),
+          child: badge(
+            Icons.lock_outline,
+            softGreen,
+            darkGreen,
+            size: 52,
+          ),
         ),
         const SizedBox(height: 11),
-        Center(child: Text('Entre na sua conta', style: type(23, bold: true))),
+        Center(
+          child: Text(
+            'Entre na sua conta',
+            style: type(23, bold: true),
+          ),
+        ),
         const SizedBox(height: 7),
         Center(
           child: Text(
@@ -53,7 +64,9 @@ extension _LoginScreen on _ChefimShellState {
 
           if (normalizedEmail.isEmpty || password.isEmpty) {
             ScaffoldMessenger.of(pageContext).showSnackBar(
-              const SnackBar(content: Text('Informe o e-mail e a senha.')),
+              const SnackBar(
+                content: Text('Informe o e-mail e a senha.'),
+              ),
             );
             return;
           }
@@ -67,23 +80,48 @@ extension _LoginScreen on _ChefimShellState {
               normalizedEmail,
             );
 
-            final passwordIsCorrect =
-                user != null &&
-                PasswordService.verify(password, user.passwordHash);
+            if (!pageContext.mounted) return;
 
-            if (!passwordIsCorrect) {
-              if (!pageContext.mounted) return;
-
+            if (user == null ||
+                !PasswordService.verify(password, user.passwordHash)) {
               refresh(() {
                 submitting = false;
               });
 
               ScaffoldMessenger.of(pageContext).showSnackBar(
-                const SnackBar(content: Text('E-mail ou senha incorretos.')),
+                const SnackBar(
+                  content: Text('E-mail ou senha incorretos.'),
+                ),
               );
               return;
             }
 
+            // Verifica o aceite obrigatório dos Termos de Uso.
+            final termsAccepted = await requestTermsAcceptance(
+              pageContext,
+              normalizedEmail,
+            );
+
+            if (!pageContext.mounted) return;
+
+            if (!termsAccepted) {
+              refresh(() {
+                submitting = false;
+              });
+
+              ScaffoldMessenger.of(pageContext).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'É necessário aceitar os Termos de Uso '
+                    'para continuar.',
+                  ),
+                ),
+              );
+
+              return;
+            }
+
+            // Inicia a sessão somente após o aceite dos termos.
             await startUserSession(user);
 
             if (!pageContext.mounted) return;
@@ -98,7 +136,9 @@ extension _LoginScreen on _ChefimShellState {
 
             ScaffoldMessenger.of(pageContext).showSnackBar(
               const SnackBar(
-                content: Text('Não foi possível entrar. Tente novamente.'),
+                content: Text(
+                  'Não foi possível entrar. Tente novamente.',
+                ),
               ),
             );
           }
@@ -110,10 +150,14 @@ extension _LoginScreen on _ChefimShellState {
                 : () {
                     Navigator.pushReplacement(
                       pageContext,
-                      MaterialPageRoute(builder: (_) => registerPage()),
+                      MaterialPageRoute(
+                        builder: (_) => registerPage(),
+                      ),
                     );
                   },
-            child: const Text('Ainda não possui uma conta? Criar conta'),
+            child: const Text(
+              'Ainda não possui uma conta? Criar conta',
+            ),
           ),
         ),
       ],

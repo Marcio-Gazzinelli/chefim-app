@@ -48,6 +48,7 @@ part 'screens/splash_screen.dart';
 part 'screens/terms_screen.dart';
 part 'screens/recipe_loading_screen.dart';
 part 'screens/recipe_result_screen.dart';
+part 'screens/terms_acceptance_screen.dart';
 
 part 'services/barcode_parser_service.dart';
 part 'services/cosmos_catalog_service.dart';
@@ -65,6 +66,7 @@ part 'services/themealdb_service.dart';
 part 'services/themealdb_ranking_service.dart';
 part 'services/ingredient_normalizer_service.dart';
 part 'services/ai_recipe_service.dart';
+part 'services/terms_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

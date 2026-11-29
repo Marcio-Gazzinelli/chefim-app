@@ -1,3 +1,4 @@
+
 part of '../main.dart';
 
 extension _RegisterScreen on _ChefimShellState {
@@ -16,11 +17,19 @@ extension _RegisterScreen on _ChefimShellState {
       builder: (pageContext, refresh) => [
         const SizedBox(height: 12),
         Center(
-          child: badge(Icons.person_outline, softGreen, darkGreen, size: 52),
+          child: badge(
+            Icons.person_outline,
+            softGreen,
+            darkGreen,
+            size: 52,
+          ),
         ),
         const SizedBox(height: 11),
         Center(
-          child: Text('Comece a usar o Chefim', style: type(23, bold: true)),
+          child: Text(
+            'Comece a usar o Chefim',
+            style: type(23, bold: true),
+          ),
         ),
         const SizedBox(height: 7),
         Center(
@@ -32,7 +41,11 @@ extension _RegisterScreen on _ChefimShellState {
           ),
         ),
         const SizedBox(height: 22),
-        field('Nome completo', 'Digite seu nome', person),
+        field(
+          'Nome completo',
+          'Digite seu nome',
+          person,
+        ),
         const SizedBox(height: 14),
         field(
           'E-mail',
@@ -72,8 +85,9 @@ extension _RegisterScreen on _ChefimShellState {
           final normalizedEmail = mail.text.trim().toLowerCase();
           final password = pass.text;
 
-          final emailIsValid = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-              .hasMatch(normalizedEmail);
+          final emailIsValid = RegExp(
+            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+          ).hasMatch(normalizedEmail);
 
           if (fullName.isEmpty ||
               !emailIsValid ||
@@ -98,16 +112,18 @@ extension _RegisterScreen on _ChefimShellState {
             final emailAlreadyExists = await DatabaseService.instance
                 .emailExists(normalizedEmail);
 
-            if (emailAlreadyExists) {
-              if (!pageContext.mounted) return;
+            if (!pageContext.mounted) return;
 
+            if (emailAlreadyExists) {
               refresh(() {
                 submitting = false;
               });
 
               ScaffoldMessenger.of(pageContext).showSnackBar(
                 const SnackBar(
-                  content: Text('Já existe uma conta com este e-mail.'),
+                  content: Text(
+                    'Já existe uma conta com este e-mail.',
+                  ),
                 ),
               );
               return;
@@ -121,6 +137,42 @@ extension _RegisterScreen on _ChefimShellState {
               passwordHash: passwordHash,
             );
 
+            if (!pageContext.mounted) return;
+
+            // Solicita o aceite obrigatório dos Termos de Uso.
+            final termsAccepted = await requestTermsAcceptance(
+              pageContext,
+              normalizedEmail,
+            );
+
+            if (!pageContext.mounted) return;
+
+            // Impede o início da sessão caso os termos sejam recusados.
+            if (!termsAccepted) {
+              refresh(() {
+                submitting = false;
+              });
+
+              ScaffoldMessenger.of(pageContext).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Conta criada. Aceite os termos '
+                    'ao realizar o login.',
+                  ),
+                ),
+              );
+
+              Navigator.pushReplacement(
+                pageContext,
+                MaterialPageRoute(
+                  builder: (_) => loginPage(),
+                ),
+              );
+
+              return;
+            }
+
+            // Inicia a sessão somente após o aceite dos termos.
             await startUserSession(user);
 
             if (!pageContext.mounted) return;
@@ -150,10 +202,14 @@ extension _RegisterScreen on _ChefimShellState {
                 : () {
                     Navigator.pushReplacement(
                       pageContext,
-                      MaterialPageRoute(builder: (_) => loginPage()),
+                      MaterialPageRoute(
+                        builder: (_) => loginPage(),
+                      ),
                     );
                   },
-            child: const Text('Já possui uma conta? Entrar'),
+            child: const Text(
+              'Já possui uma conta? Entrar',
+            ),
           ),
         ),
       ],

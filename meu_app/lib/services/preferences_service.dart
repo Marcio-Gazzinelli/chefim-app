@@ -38,7 +38,7 @@ class PreferencesService {
   }
 
   Future<bool> getExpiryNotifications() async {
-    return await _preferences.getBool(_expiryNotificationsKey) ?? true;
+    return await _preferences.getBool(_expiryNotificationsKey) ?? false;
   }
 
   Future<void> setExpiryNotifications(bool enabled) async {
@@ -46,7 +46,7 @@ class PreferencesService {
   }
 
   Future<bool> getRecipeNotifications() async {
-    return await _preferences.getBool(_recipeNotificationsKey) ?? true;
+    return await _preferences.getBool(_recipeNotificationsKey) ?? false;
   }
 
   Future<void> setRecipeNotifications(bool enabled) async {

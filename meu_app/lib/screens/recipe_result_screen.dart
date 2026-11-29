@@ -1,6 +1,6 @@
 part of '../main.dart';
 
-class RecipeResultScreen extends StatelessWidget {
+class RecipeResultScreen extends StatefulWidget {
   const RecipeResultScreen({
     super.key,
     required this.recipe,
@@ -9,6 +9,37 @@ class RecipeResultScreen extends StatelessWidget {
 
   final AiGeneratedRecipe recipe;
   final String? notice;
+
+  @override
+  State<RecipeResultScreen> createState() => _RecipeResultScreenState();
+}
+
+class _RecipeResultScreenState extends State<RecipeResultScreen> {
+  late AiGeneratedRecipe recipe = widget.recipe;
+  bool _adjusting = false;
+
+  Future<void> _adjustServings(int? servings) async {
+    if (servings == null || servings == recipe.servings || _adjusting) return;
+    setState(() => _adjusting = true);
+
+    try {
+      final updated = await AiRecipeService.instance.scaleRecipe(recipe, servings);
+      if (!mounted) return;
+      setState(() => recipe = updated);
+    } on AiRecipeRateLimitException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível ajustar as porções.')),
+      );
+    } finally {
+      if (mounted) setState(() => _adjusting = false);
+    }
+  }
 
   String _ingredientText(AiRecipeIngredient ingredient) {
     final amount = [ingredient.quantity, ingredient.unit]
@@ -123,7 +154,28 @@ class RecipeResultScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (notice case final message?) ...[
+          if (recipe.scalingData != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Ajustar porções'),
+                DropdownButton<int>(
+                  value: recipe.servings,
+                  items: [
+                    for (var servings = 1; servings <= 50; servings++)
+                      DropdownMenuItem(
+                        value: servings,
+                        child: Text('$servings'),
+                      ),
+                  ],
+                  onChanged: _adjusting ? null : _adjustServings,
+                ),
+              ],
+            ),
+            if (_adjusting) const LinearProgressIndicator(),
+          ],
+          if (widget.notice case final message?) ...[
             const SizedBox(height: 12),
             Text(message, style: text.bodyMedium),
           ],

@@ -1,5 +1,12 @@
 part of '../main.dart';
 
+class TheMealDbRateLimitException implements Exception {
+  const TheMealDbRateLimitException();
+
+  @override
+  String toString() => 'TheMealDB: HTTP 429 (limite de consultas).';
+}
+
 class TheMealDbSummary {
   const TheMealDbSummary({required this.id, required this.name, this.imageUrl});
 
@@ -14,6 +21,7 @@ class TheMealDbService {
   static final TheMealDbService instance = TheMealDbService._();
 
   static const String _baseUrl = 'https://www.themealdb.com/api/json/v1/1';
+  DateTime? _blockedUntil;
 
   /// Busca receitas que contêm um ingrediente.
   ///
@@ -146,7 +154,21 @@ class TheMealDbService {
   }
 
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
+    final blockedUntil = _blockedUntil;
+    if (blockedUntil != null && DateTime.now().isBefore(blockedUntil)) {
+      throw const TheMealDbRateLimitException();
+    }
     final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    if (response.statusCode == 429) {
+      final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+      final until = DateTime.now().add(Duration(
+        seconds: seconds != null && seconds > 0 ? seconds : 60,
+      ));
+      if (_blockedUntil == null || until.isAfter(_blockedUntil!)) {
+        _blockedUntil = until;
+      }
+      throw const TheMealDbRateLimitException();
+    }
 
     if (response.statusCode != 200) {
       throw Exception('Erro na TheMealDB: HTTP ${response.statusCode}');

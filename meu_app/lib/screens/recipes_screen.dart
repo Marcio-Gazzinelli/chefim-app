@@ -58,13 +58,47 @@ class _RecipeIngredientsScreen extends StatefulWidget {
 class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
   static const _selectionLimit = 3;
   final _selectedKeys = <Object>{};
+  bool _recipeFlowOpen = false;
+
+  static const int _minServings = 1;
+  static const int _maxServings = 50;
+
+  final TextEditingController _servingsController = TextEditingController(
+    text: '2',
+  );
+
+  int? get _servings {
+    final value = int.tryParse(_servingsController.text.trim());
+
+    if (value == null || value < _minServings || value > _maxServings) {
+      return null;
+    }
+
+    return value;
+  }
+
+  void _changeServings(int change) {
+    final current = _servings ?? 2;
+    final next = (current + change).clamp(_minServings, _maxServings);
+
+    setState(() {
+      _servingsController.text = next.toString();
+    });
+  }
+
+  @override
+  void dispose() {
+    _servingsController.dispose();
+    super.dispose();
+  }
 
   Object _productKey(Product product) => product.id ?? product;
 
   bool _hasStock(Product product) =>
       product.quantity.isFinite && product.quantity > 0;
 
-  bool _canSelect(Product product) => _hasStock(product) &&
+  bool _canSelect(Product product) =>
+      _hasStock(product) &&
       _RecipeExpiryGroup.fromDays(product.days) != _RecipeExpiryGroup.expired;
 
   @override
@@ -99,7 +133,9 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     });
   }
 
-  void _generate() {
+  Future<void> _generate() async {
+    if (_recipeFlowOpen) return;
+
     final available = {
       for (final product in widget.products.where(_canSelect))
         _productKey(product): product,
@@ -114,11 +150,28 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
       return;
     }
 
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => RecipeLoadingScreen(products: selected),
-      ),
-    );
+    final servings = _servings;
+
+    if (servings == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe uma quantidade de 1 a 50 pessoas.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _recipeFlowOpen = true);
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              RecipeLoadingScreen(products: selected, servings: servings),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _recipeFlowOpen = false);
+    }
   }
 
   @override
@@ -143,7 +196,8 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
 
     final count = widget.products
         .where(
-          (product) => _canSelect(product) &&
+          (product) =>
+              _canSelect(product) &&
               _selectedKeys.contains(_productKey(product)),
         )
         .length;
@@ -158,14 +212,54 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
         ),
       ),
       subtitle('Escolha até 3 ingredientes da sua despensa'),
-      OutlinedButton.icon(
-        onPressed: null,
-        icon: const Icon(Icons.people_outline),
-        label: const Text('Para quantas pessoas? · Em breve'),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Para quantas pessoas?',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton.outlined(
+                tooltip: 'Diminuir quantidade de pessoas',
+                onPressed: _servings == 1 ? null : () => _changeServings(-1),
+                icon: const Icon(Icons.remove),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 90,
+                child: TextField(
+                  controller: _servingsController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(2),
+                  ],
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 12),
+              IconButton.outlined(
+                tooltip: 'Aumentar quantidade de pessoas',
+                onPressed: _servings == 50 ? null : () => _changeServings(1),
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Center(child: Text('Mínimo: 1 · Máximo: 50')),
+        ],
       ),
       const SizedBox(height: 8),
       FilledButton.icon(
-        onPressed: count == 0 || widget.loading || widget.error != null
+        onPressed: count == 0 || _recipeFlowOpen || widget.loading || widget.error != null
             ? null
             : _generate,
         icon: const Icon(Icons.auto_awesome),
@@ -207,7 +301,8 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
                 for (final product in products)
                   CheckboxListTile(
                     controlAffinity: ListTileControlAffinity.leading,
-                    value: !expired &&
+                    value:
+                        !expired &&
                         _selectedKeys.contains(_productKey(product)),
                     onChanged: expired
                         ? null

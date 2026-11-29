@@ -2,14 +2,15 @@ part of '../main.dart';
 
 extension _SettingsScreen on _ChefimShellState {
   Widget settingsPage(bool notifications) {
-    return _SettingsPage(notifications: notifications);
+    return _SettingsPage(notifications: notifications, userId: currentUserId);
   }
 }
 
 class _SettingsPage extends StatefulWidget {
-  const _SettingsPage({required this.notifications});
+  const _SettingsPage({required this.notifications, required this.userId});
 
   final bool notifications;
+  final int? userId;
 
   @override
   State<_SettingsPage> createState() {
@@ -24,8 +25,8 @@ class _SettingsPageState extends State<_SettingsPage> {
 
   bool _dataSaver = false;
 
-  bool _expiryNotifications = true;
-  bool _recipeNotifications = true;
+  bool _expiryNotifications = false;
+  bool _recipeNotifications = false;
   bool _shoppingNotifications = false;
   int _expiryWarningDays = 3;
 
@@ -79,27 +80,48 @@ class _SettingsPageState extends State<_SettingsPage> {
   }
 
   Future<void> _changeExpiryNotifications(bool value) async {
+    if (value && !await _requestNotificationPermission()) {
+      return;
+    }
+
+    if (!mounted) return;
+
     setState(() {
       _expiryNotifications = value;
     });
 
     await _preferences.setExpiryNotifications(value);
+    await NotificationScheduler.instance.syncExpiry(userId: widget.userId);
   }
 
   Future<void> _changeRecipeNotifications(bool value) async {
+    if (value && !await _requestNotificationPermission()) {
+      return;
+    }
+
+    if (!mounted) return;
+
     setState(() {
       _recipeNotifications = value;
     });
 
     await _preferences.setRecipeNotifications(value);
+    await NotificationScheduler.instance.syncRecipes(userId: widget.userId);
   }
 
   Future<void> _changeShoppingNotifications(bool value) async {
+    if (value && !await _requestNotificationPermission()) {
+      return;
+    }
+
+    if (!mounted) return;
+
     setState(() {
       _shoppingNotifications = value;
     });
 
     await _preferences.setShoppingNotifications(value);
+    await NotificationScheduler.instance.syncShopping(userId: widget.userId);
   }
 
   Future<void> _changeExpiryWarningDays(int value) async {
@@ -108,6 +130,27 @@ class _SettingsPageState extends State<_SettingsPage> {
     });
 
     await _preferences.setExpiryWarningDays(value);
+    await NotificationScheduler.instance.syncExpiry(userId: widget.userId);
+  }
+
+  Future<bool> _requestNotificationPermission() async {
+    final granted = await NotificationService.instance.requestPermission();
+
+    if (granted) {
+      return true;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Permita as notificações do Chefim nas configurações do celular.',
+          ),
+        ),
+      );
+    }
+
+    return false;
   }
 
   Widget _settingSwitch({
@@ -186,12 +229,17 @@ class _SettingsPageState extends State<_SettingsPage> {
         ),
       ),
       _settingSwitch(
-        title: 'Novas receitas disponíveis',
+        title: 'Lembretes de receitas',
+        subtitleText:
+            'Sugere aproveitar os produtos da despensa, sem gerar receitas '
+            'automaticamente.',
         value: _recipeNotifications,
         onChanged: _changeRecipeNotifications,
       ),
       _settingSwitch(
         title: 'Lembretes da lista de compras',
+        subtitleText:
+            'Avisa quando ainda existem itens pendentes na sua lista.',
         value: _shoppingNotifications,
         onChanged: _changeShoppingNotifications,
       ),

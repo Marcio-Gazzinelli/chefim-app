@@ -29,11 +29,17 @@ class _ChefimShellState extends State<ChefimShell> {
   @override
   void initState() {
     super.initState();
+    NotificationDestinationController.instance.destination.addListener(
+      _handleNotificationDestination,
+    );
     _initializeApp();
   }
 
   @override
   void dispose() {
+    NotificationDestinationController.instance.destination.removeListener(
+      _handleNotificationDestination,
+    );
     pantrySearchController.dispose();
     super.dispose();
   }
@@ -102,6 +108,9 @@ class _ChefimShellState extends State<ChefimShell> {
         productsLoading = false;
         productsError = null;
       });
+
+      _handleNotificationDestination();
+      await NotificationScheduler.instance.syncAll(userId: savedUser?.id);
     } catch (_) {
       if (!mounted) return;
 
@@ -110,6 +119,8 @@ class _ChefimShellState extends State<ChefimShell> {
         productsLoading = false;
         productsError = 'Não foi possível carregar os dados do aplicativo.';
       });
+
+      _handleNotificationDestination();
     }
   }
 
@@ -145,6 +156,8 @@ class _ChefimShellState extends State<ChefimShell> {
 
         productsLoading = false;
       });
+
+      await NotificationScheduler.instance.syncPantry(userId: currentUserId);
     } catch (_) {
       if (!mounted) return;
 
@@ -177,6 +190,7 @@ class _ChefimShellState extends State<ChefimShell> {
     });
 
     await loadProducts();
+    await NotificationScheduler.instance.syncAll(userId: currentUserId);
   }
 
   Future<void> endUserSession() async {
@@ -195,6 +209,7 @@ class _ChefimShellState extends State<ChefimShell> {
     });
 
     await loadProducts();
+    await NotificationScheduler.instance.syncAll(userId: currentUserId);
   }
 
   Future<void> deleteCurrentAccount() async {
@@ -228,6 +243,50 @@ class _ChefimShellState extends State<ChefimShell> {
     });
 
     await loadProducts();
+    await NotificationScheduler.instance.syncAll(userId: currentUserId);
+  }
+
+  void _handleNotificationDestination() {
+    if (!mounted || sessionLoading) {
+      return;
+    }
+
+    final destination = NotificationDestinationController.instance.consume();
+
+    if (destination == null) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+
+      Navigator.of(context).popUntil((route) => route.isFirst);
+
+      switch (destination) {
+        case 'pantry:expiring':
+          openPantry(PantryFilter.expiring);
+          break;
+        case 'pantry:expired':
+          openPantry(PantryFilter.expired);
+          break;
+        case 'pantry:all':
+          openPantry();
+          break;
+        case 'recipes':
+          select(2);
+          break;
+        case 'shopping':
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ShoppingListPage(userId: currentUserId),
+            ),
+          );
+          break;
+      }
+    });
   }
 
   void select(int next) {

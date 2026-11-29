@@ -1,7 +1,10 @@
 import 'package:bcrypt/bcrypt.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -11,6 +14,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:http/http.dart' as http;
 
 import 'dart:convert';
@@ -48,6 +53,8 @@ part 'services/barcode_parser_service.dart';
 part 'services/cosmos_catalog_service.dart';
 part 'services/database_service.dart';
 part 'services/label_ocr_service.dart';
+part 'services/notification_scheduler.dart';
+part 'services/notification_service.dart';
 part 'services/password_service.dart';
 part 'services/preferences_service.dart';
 part 'services/product_catalog_service.dart';
@@ -71,6 +78,12 @@ Future<void> main() async {
 
   await SupabaseCatalogService.initialize();
   await _restorePreferences();
+
+  try {
+    await NotificationService.instance.initialize();
+  } catch (error) {
+    debugPrint('Chefim: não foi possível iniciar as notificações: $error');
+  }
 
   runApp(const ChefimApp());
 }

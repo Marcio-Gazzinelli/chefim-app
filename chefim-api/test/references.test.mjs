@@ -60,13 +60,22 @@ test("a receita-base validada guarda os nomes, sem depender dos índices origina
     assert.deepEqual(scaleRecipe(parsed, 2, []).preparo, ["Aqueça 15 ml de Azeite.", "Refogue 30 g de Cebola.", "Sirva."]);
 });
 
-test("rejeita contradição por nome e não adivinha entre usos diferentes", () => {
-    assert.throws(() => normalizePreparationStep(`Aqueça ${reference("Cebola")} de azeite de oliva.`, ingredients), /incompatível/);
+test("preserva texto em conflito nominal e não adivinha entre usos diferentes", () => {
+    assert.equal(normalizePreparationStep(`Aqueça ${reference("Cebola")} de azeite de oliva.`, ingredients), "Aqueça azeite de oliva.");
     assert.throws(() => normalizePreparationStep(`Aqueça ${reference("Não listado")}.`, ingredients), /inexistente ou ambíguo/);
     const list = [...ingredients, item("Óleo para untar a panela", 5)];
     assert.throws(() => normalizePreparationStep("Aqueça o óleo {{7}}.", list), /incompatível/);
     const duplicate = [...ingredients, item("Cebola", 5)];
     assert.throws(() => normalizePreparationStep(`Refogue ${reference("Cebola")}.`, duplicate), /ambíguo/);
+});
+
+test("bolonhesa: picada qualifica a cebola sem puxar o marcador para carne picada", () => {
+    const list = [item("Cebola", 80), item("Carne picada", 200)];
+    list[0].origem = "selecionado";
+    const parsed = parseRecipe({ response: base(["Refogue {{ingrediente:cebola}} picada.",
+        "Adicione {{ingrediente:Carne picada}}.", "Cozinhe e sirva."], list) }, 2, [{ nome: "Cebola" }]);
+    assert.equal(scaleRecipe(parsed, 2, []).preparo[0], "Refogue 80 g de Cebola picada.");
+    assert.equal(scaleRecipe(parsed, 4, []).preparo[0], "Refogue 160 g de Cebola picada.");
 });
 
 test("prompt conserva alterações do usuário e exige referência nominal", () => {

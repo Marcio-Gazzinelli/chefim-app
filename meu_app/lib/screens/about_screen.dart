@@ -17,7 +17,7 @@ extension _AboutScreen on _ChefimShellState {
             children: [
               Text('CHEFIM.', style: type(30, bold: true, color: green)),
               const SizedBox(height: 6),
-              Text('Sua despensa inteligente', style: type(14, bold: true)),
+              Text('Seu companheiro na cozinha', style: type(14, bold: true)),
               const SizedBox(height: 9),
               Text(
                 'O Chefim ajuda você a organizar alimentos, '

@@ -28,7 +28,7 @@ class _SettingsPageState extends State<_SettingsPage> {
   bool _expiryNotifications = false;
   bool _recipeNotifications = false;
   bool _shoppingNotifications = false;
-  int _expiryWarningDays = 3;
+  int _expiryWarningDays = 7;
 
   @override
   void initState() {
@@ -187,21 +187,10 @@ class _SettingsPageState extends State<_SettingsPage> {
         value: _dataSaver,
         onChanged: _changeDataSaver,
       ),
-    ];
-  }
-
-  List<Widget> _notificationSettings() {
-    return [
-      _settingSwitch(
-        title: 'Produtos perto do vencimento',
-        value: _expiryNotifications,
-        onChanged: _changeExpiryNotifications,
-      ),
       ListTile(
-        enabled: _expiryNotifications,
-        title: Text('Avisar com antecedência', style: type(12)),
+        title: Text('Alerta de vencimentos', style: type(12)),
         subtitle: Text(
-          'Escolha quantos dias antes do vencimento.',
+          'Antecedência dos avisos e do filtro de produtos a vencer.',
           style: type(11, color: muted),
         ),
         trailing: DropdownButton<int>(
@@ -217,16 +206,21 @@ class _SettingsPageState extends State<_SettingsPage> {
                 ),
               )
               .toList(),
-          onChanged: _expiryNotifications
-              ? (days) async {
-                  if (days == null) {
-                    return;
-                  }
-
-                  await _changeExpiryWarningDays(days);
-                }
-              : null,
+          onChanged: (days) async {
+            if (days == null) return;
+            await _changeExpiryWarningDays(days);
+          },
         ),
+      ),
+    ];
+  }
+
+  List<Widget> _notificationSettings() {
+    return [
+      _settingSwitch(
+        title: 'Produtos perto do vencimento',
+        value: _expiryNotifications,
+        onChanged: _changeExpiryNotifications,
       ),
       _settingSwitch(
         title: 'Lembretes de receitas',

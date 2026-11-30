@@ -114,8 +114,11 @@ class ChefimApp extends StatelessWidget {
 
   ThemeData _buildTheme(Brightness brightness) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: green,
+      seedColor: chefimPrimary,
       brightness: brightness,
+    ).copyWith(
+      primary: brightness == Brightness.light ? chefimPrimary : green,
+      onPrimary: brightness == Brightness.light ? Colors.white : const Color(0xFF172019),
     );
 
     return ThemeData(

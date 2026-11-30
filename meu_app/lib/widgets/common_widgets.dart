@@ -1,7 +1,7 @@
 part of '../main.dart';
 
-Widget scroll(List<Widget> children) => ListView(
-  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+Widget scroll(List<Widget> children, {double bottomPadding = 28}) => ListView(
+  padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPadding),
   children: children,
 );
 
@@ -166,6 +166,47 @@ Widget field(
     ),
   ],
 );
+
+Widget packageCountField(TextEditingController controller, {bool enabled = true}) {
+  void changeCount(int delta) {
+    final count = int.tryParse(controller.text.trim()) ?? 1;
+    final next = count + delta;
+    if (next >= 1) controller.text = '$next';
+  }
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Quantidade de embalagens', style: type(13, bold: true)),
+      const SizedBox(height: 7),
+      Row(
+        children: [
+          IconButton.filledTonal(
+            tooltip: 'Diminuir embalagens',
+            onPressed: enabled ? () => changeCount(-1) : null,
+            icon: const Icon(Icons.remove),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              enabled: enabled,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              decoration: input('1'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            tooltip: 'Aumentar embalagens',
+            onPressed: enabled ? () => changeCount(1) : null,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+    ],
+  );
+}
 
 class EntryPage extends StatefulWidget {
   const EntryPage({super.key, required this.title, required this.builder});

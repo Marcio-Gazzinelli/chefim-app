@@ -360,6 +360,7 @@ class ShoppingItem {
     this.userId,
     this.quantity = 1,
     this.unit = 'unidade',
+    this.packageCount = 1,
     this.checked = false,
   });
 
@@ -368,11 +369,16 @@ class ShoppingItem {
   final String name;
   final double quantity;
   final String unit;
+  final int packageCount;
   final bool checked;
 
+  double get packageSize => quantity / packageCount;
+
   String get quantityLabel {
-    return '${_formatAmount(quantity)} '
-        '${_displayUnit(unit, quantity)}';
+    final total = '${_formatAmount(quantity)} ${_displayUnit(unit, quantity)}';
+    return packageCount == 1
+        ? total
+        : '$packageCount × ${_formatAmount(packageSize)} $unit · Total: $total';
   }
 
   ShoppingItem copyWith({
@@ -381,6 +387,7 @@ class ShoppingItem {
     String? name,
     double? quantity,
     String? unit,
+    int? packageCount,
     bool? checked,
   }) {
     return ShoppingItem(
@@ -389,6 +396,7 @@ class ShoppingItem {
       userId: userId ?? this.userId,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
+      packageCount: packageCount ?? this.packageCount,
       checked: checked ?? this.checked,
     );
   }
@@ -400,6 +408,7 @@ class ShoppingItem {
       'name': name,
       'quantity': quantity,
       'unit': unit,
+      'package_count': packageCount,
       'checked': checked ? 1 : 0,
     };
   }
@@ -414,6 +423,7 @@ class ShoppingItem {
       userId: userIdValue == null ? null : (userIdValue as num).toInt(),
       quantity: (map['quantity'] as num?)?.toDouble() ?? 1,
       unit: _readNullableString(map['unit']) ?? 'unidade',
+      packageCount: (map['package_count'] as num?)?.toInt() ?? 1,
       checked: (map['checked'] as num?)?.toInt() == 1,
     );
   }

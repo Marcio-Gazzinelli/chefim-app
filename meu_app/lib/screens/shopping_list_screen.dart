@@ -22,6 +22,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   final _nameController = TextEditingController();
   final _quantityController = TextEditingController(text: '1');
+  final _packageCountController = TextEditingController(text: '1');
   final _items = <ShoppingItem>[];
 
   String _unit = 'unidade';
@@ -39,6 +40,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   void dispose() {
     _nameController.dispose();
     _quantityController.dispose();
+    _packageCountController.dispose();
     super.dispose();
   }
 
@@ -81,8 +83,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final quantity = double.tryParse(
       _quantityController.text.trim().replaceAll(',', '.'),
     );
+    final packageCount = int.tryParse(_packageCountController.text.trim());
 
-    if (name.isEmpty || quantity == null || quantity <= 0) {
+    if (name.isEmpty || quantity == null || !quantity.isFinite || quantity <= 0 ||
+        packageCount == null || packageCount <= 0 || !(quantity * packageCount).isFinite) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Informe o produto e uma quantidade válida.'),
@@ -98,7 +102,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         ShoppingItem(
           name,
           userId: widget.userId,
-          quantity: quantity,
+          quantity: quantity * packageCount,
+          packageCount: packageCount,
           unit: _unit,
         ),
       );
@@ -111,6 +116,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _saving = false;
         _nameController.clear();
         _quantityController.text = '1';
+        _packageCountController.text = '1';
         _unit = 'unidade';
       });
 
@@ -296,39 +302,44 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: TextField(
-                        controller: _quantityController,
-                        keyboardType: const TextInputType.numberWithOptions(
+                      child: field(
+                        'Por embalagem',
+                        'Ex.: 500',
+                        _quantityController,
+                        keyboard: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: input('Quantidade'),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey(_unit),
-                        initialValue: _unit,
-                        decoration: input('Unidade'),
-                        items: _units
-                            .map(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Unidade', style: type(12, bold: true)),
+                          const SizedBox(height: 7),
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(_unit),
+                            initialValue: _unit,
+                            isExpanded: true,
+                            decoration: input('Unidade'),
+                            items: _units.map(
                               (unit) => DropdownMenuItem(
                                 value: unit,
                                 child: Text(unit),
                               ),
-                            )
-                            .toList(),
-                        onChanged: _saving
-                            ? null
-                            : (value) {
-                                if (value != null) {
-                                  setState(() => _unit = value);
-                                }
-                              },
+                            ).toList(),
+                            onChanged: _saving ? null : (value) {
+                              if (value != null) setState(() => _unit = value);
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                packageCountField(_packageCountController, enabled: !_saving),
                 const SizedBox(height: 12),
                 primary(
                   _saving ? 'Adicionando...' : 'Adicionar à lista',
@@ -498,6 +509,7 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
 
   late final TextEditingController _nameController;
   late final TextEditingController _quantityController;
+  late final TextEditingController _packageCountController;
   late String _unit;
 
   List<String> get _availableUnits {
@@ -510,8 +522,9 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
     super.initState();
     _nameController = TextEditingController(text: widget.item.name);
     _quantityController = TextEditingController(
-      text: _formatAmount(widget.item.quantity),
+      text: _formatAmount(widget.item.packageSize),
     );
+    _packageCountController = TextEditingController(text: '${widget.item.packageCount}');
     _unit = widget.item.unit;
   }
 
@@ -519,6 +532,7 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
   void dispose() {
     _nameController.dispose();
     _quantityController.dispose();
+    _packageCountController.dispose();
     super.dispose();
   }
 
@@ -527,8 +541,10 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
     final quantity = double.tryParse(
       _quantityController.text.trim().replaceAll(',', '.'),
     );
+    final packageCount = int.tryParse(_packageCountController.text.trim());
 
-    if (name.isEmpty || quantity == null || quantity <= 0) {
+    if (name.isEmpty || quantity == null || !quantity.isFinite || quantity <= 0 ||
+        packageCount == null || packageCount <= 0 || !(quantity * packageCount).isFinite) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Informe o produto e uma quantidade válida.'),
@@ -544,7 +560,8 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
         name,
         id: widget.item.id,
         userId: widget.item.userId,
-        quantity: quantity,
+        quantity: quantity * packageCount,
+        packageCount: packageCount,
         unit: _unit,
         checked: widget.item.checked,
       ),
@@ -579,7 +596,7 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
               children: [
                 Expanded(
                   child: field(
-                    'Quantidade',
+                    'Por embalagem',
                     'Ex.: 1',
                     _quantityController,
                     keyboard: const TextInputType.numberWithOptions(
@@ -616,6 +633,8 @@ class _ShoppingItemFormSheetState extends State<_ShoppingItemFormSheet> {
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            packageCountField(_packageCountController),
             const SizedBox(height: 18),
             primary('Salvar alterações', _save),
             Center(

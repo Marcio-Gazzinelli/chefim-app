@@ -17,6 +17,15 @@ const reference = {
     preparo: ["Cook the pasta.", "Brown the chicken.", "Add the sauce."],
 };
 
+test("arroz selecionado não cobre derivados de arroz", () => {
+    for (const nome of ["Macarrão de arroz", "Vinagre de arroz", "Panqueca de arroz"]) {
+        const recipe = { ingredientes: [{ nome, origem: "selecionado", funcao: "estrutural" }],
+            preparo: [`Prepare ${nome}.`, "Misture.", "Sirva."], observacoes: [] };
+        assert.throws(() => validateRecipeCoherence(recipe, [{ nome: "Arroz", categoria: "arroz" }]),
+            /nenhum ingrediente selecionado/);
+    }
+});
+
 const products = [
     { nome: "Frango", categoria: "frango" },
     { nome: "Macarrão", categoria: "macarrao" },

@@ -1,5 +1,6 @@
 import { sameIngredientIdentity } from "./recipe_identity.js";
 import { translateName } from "./recipe_language.js";
+import marketRules from "../../meu_app/assets/mercado_br.json" with { type: "json" };
 import { canonicalCulinaryUnit, measureDimension } from "./recipe_units.js";
 import { formatCulinaryQuantity, roundCulinaryQuantity } from "./recipe_quantities.js";
 
@@ -90,6 +91,8 @@ function role(name) {
 
 function sameReferenceFood(first, second) {
     if (sameIngredientIdentity(translateName(first), translateName(second))) return true;
+    if (marketRules.some(rule => rule.nomes.some(alias => words(alias) === words(first)) &&
+        rule.nomes.some(alias => words(alias) === words(second)))) return true;
     const a = words(translateName(first)), b = words(translateName(second));
     if (a === b || a + "s" === b || a === b + "s") return true;
     // A espécie e a função principal permanecem; não confunda caldo ou bacon
@@ -98,10 +101,26 @@ function sameReferenceFood(first, second) {
     return Boolean(protein && protein === proteinKind(second) && ["suina", "bovina", "frango", "peru"].includes(protein));
 }
 
+export function brazilianMarketPlan(reference, products, proximity = {}) {
+    if (!reference?.ingredientes) return [];
+    const stocked = [...products.map(p => words(p.nome)), ...(proximity?.availableMarket ?? []).map(words)];
+    const method = words(reference.preparo?.join(" "));
+    const coldRoll = /\b(?:roll|wrap|fold|enrole|envolva)\w*/.test(method) &&
+        !/\b(?:fry|fried|deep fry|bake|frite|asse)\w*/.test(method);
+    return reference.ingredientes.flatMap(original => {
+        const rule = marketRules.find(r => r.nomes.some(alias => words(alias) === words(original)));
+        if (!rule || !rule.alternativa || (rule.rolinho_frio && !coldRoll)) return [];
+        if (rule.nomes.some(alias => stocked.some(name => (' ' + name + ' ').includes(' ' + words(alias) + ' ')))) return [];
+        if ((' ' + words(reference.nome) + ' ').includes(' ' + words(original) + ' ')) return [];
+        return [{ original, alternativa: rule.alternativa, uso: rule.uso }];
+    });
+}
+
 export function referenceIdentityPlan(reference, products, proximity = {}) {
     if (!reference?.ingredientes?.length) return [];
     const title = ` ${words(reference.nome)} `;
     const essential = proximity?.missing ?? [];
+    const market = brazilianMarketPlan(reference, products, proximity);
     const replacements = (proximity?.substitutions ?? []).map(value => value.split(/\s*→\s*/u)).filter(parts => parts.length === 2);
     return reference.ingredientes.flatMap(name => {
         const text = words(translateName(name));
@@ -113,7 +132,8 @@ export function referenceIdentityPlan(reference, products, proximity = {}) {
             !reference.ingredientes.some(other => sameReferenceFood(other, target)) &&
             role(name) !== null && role(name) === role(target));
         if (!required && !replacement) return [];
-        return [{ original: name, preservar: translateName(name), substituicao: replacement ? translateName(replacement[1]) : null }];
+        const local = market.find(entry => entry.original === name);
+        return [{ original: name, preservar: translateName(name), substituicao: replacement ? translateName(replacement[1]) : local?.alternativa ?? null }];
     });
 }
 

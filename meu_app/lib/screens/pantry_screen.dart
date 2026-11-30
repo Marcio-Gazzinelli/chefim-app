@@ -15,101 +15,128 @@ extension _PantryScreen on _ChefimShellState {
       return days != null && days >= 0 && days <= expiryWarningDays;
     }).length;
 
-    final hasAlert = expired > 0 || expiring > 0;
-
     final visibleProducts = products
         .where(_matchesPantryFilter)
         .where(_matchesPantrySearch)
         .toList();
-
-    final warningPeriod = expiryWarningDays == 1
-        ? 'no próximo dia'
-        : 'nos próximos $expiryWarningDays dias';
+    final hasSearch = pantrySearchQuery.trim().isNotEmpty;
 
     return scroll([
       topbar('Minha despensa'),
-      subtitle('Veja seus produtos e o que está perto de vencer.'),
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: softGreen,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: line),
+      const SizedBox(height: 8),
+      if (!productsLoading && productsError == null)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: line),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: _pantrySummaryItem(
+                'Produtos', products.length, Icons.inventory_2_outlined,
+                darkGreen, PantryFilter.all,
+              )),
+              Container(width: 1, height: 42, color: line),
+              Expanded(child: _pantrySummaryItem(
+                'A vencer', expiring, Icons.access_time,
+                nightMode.value ? const Color(0xFFFFC46B) : const Color(0xFFAD6500),
+                PantryFilter.expiring,
+              )),
+              Container(width: 1, height: 42, color: line),
+              Expanded(child: _pantrySummaryItem(
+                'Vencidos', expired, Icons.event_busy_outlined,
+                red, PantryFilter.expired,
+              )),
+            ],
+          ),
         ),
-        child: Row(
-          children: [
-            badge(Icons.notifications_none, Colors.white, darkGreen),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    expired > 0
-                        ? '$expired produto'
-                              '${expired == 1 ? '' : 's'} vencido'
-                              '${expired == 1 ? '' : 's'}'
-                        : expiring > 0
-                        ? '$expiring produto'
-                              '${expiring == 1 ? '' : 's'} vence'
-                              '${expiring == 1 ? '' : 'm'}'
-                        : 'Nenhum produto vence',
-                    style: type(12, bold: true),
-                  ),
-                  Text(
-                    expired > 0 ? 'Revise sua despensa' : warningPeriod,
-                    style: type(
-                      12,
-                      bold: hasAlert,
-                      color: hasAlert ? red : darkGreen,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-      primary(
-        'Escanear produto',
-        scanProduct,
-        icon: Icons.qr_code_scanner_outlined,
-        trailing: Icons.chevron_right,
-      ),
-      const SizedBox(height: 10),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
+      const SizedBox(height: 14),
+      LayoutBuilder(builder: (context, constraints) {
+        final scan = FilledButton.icon(
+          onPressed: scanProduct,
+          style: FilledButton.styleFrom(
+            backgroundColor: green,
+            foregroundColor: nightMode.value ? const Color(0xFF172019) : Colors.white,
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.qr_code_scanner_outlined, size: 20),
+          label: const Text('Escanear'),
+        );
+        final add = OutlinedButton.icon(
           onPressed: addProduct,
-          icon: const Icon(Icons.add),
-          label: const Text('Adicionar manualmente'),
-        ),
-      ),
-      const SizedBox(height: 12),
-      _pantrySearchField(),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: darkGreen,
+            side: BorderSide(color: darkGreen),
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.add, size: 20),
+          label: const Text('Adicionar'),
+        );
+        if (constraints.maxWidth < 300 * MediaQuery.textScalerOf(context).scale(14) / 14) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            scan, const SizedBox(height: 8), add,
+          ]);
+        }
+        return Row(children: [
+          Expanded(child: scan), const SizedBox(width: 10), Expanded(child: add),
+        ]);
+      }),
+      const SizedBox(height: 14),
+      Row(
         children: [
-          _pantryFilterChip(
-            filter: PantryFilter.all,
-            label: 'Todos',
-            icon: Icons.inventory_2_outlined,
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                _pantryFilterChip(filter: PantryFilter.all, label: 'Todos'),
+                const SizedBox(width: 6),
+                _pantryFilterChip(filter: PantryFilter.expiring, label: 'Próximos'),
+                const SizedBox(width: 6),
+                _pantryFilterChip(filter: PantryFilter.expired, label: 'Vencidos'),
+              ]),
+            ),
           ),
-          _pantryFilterChip(
-            filter: PantryFilter.expiring,
-            label: 'Próximos',
-            icon: Icons.access_time,
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: 'Pesquisar na despensa',
+            onPressed: _openPantrySearch,
+            style: IconButton.styleFrom(backgroundColor: hasSearch ? softGreen : surface),
+            icon: Icon(Icons.search, color: hasSearch ? darkGreen : ink),
           ),
-          _pantryFilterChip(
-            filter: PantryFilter.expired,
-            label: 'Vencidos',
-            icon: Icons.event_busy_outlined,
+          PopupMenuButton<String>(
+            tooltip: 'Opções da despensa',
+            icon: Icon(Icons.more_vert, color: ink),
+            enabled: !pantryClearing && !productsLoading &&
+                productsError == null && products.isNotEmpty,
+            onSelected: (_) => _clearPantry(),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'clear',
+                child: Row(children: [
+                  Icon(Icons.delete_sweep_outlined, color: red),
+                  const SizedBox(width: 12),
+                  Text('Limpar despensa', style: TextStyle(color: red)),
+                ]),
+              ),
+            ],
           ),
         ],
       ),
+      if (hasSearch)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: InputChip(
+            avatar: Icon(Icons.search, size: 16, color: darkGreen),
+            label: Text(pantrySearchQuery, style: type(12), overflow: TextOverflow.ellipsis),
+            backgroundColor: softGreen,
+            onDeleted: clearPantrySearch,
+            deleteButtonTooltipMessage: 'Limpar pesquisa',
+          ),
+        ),
       if (!productsLoading && productsError == null)
         section(
           _pantrySectionTitle(),
@@ -167,7 +194,7 @@ extension _PantryScreen on _ChefimShellState {
             child: productCard(product),
           ),
         ),
-    ]);
+    ], bottomPadding: 100);
   }
 
   bool _matchesPantryFilter(Product product) {
@@ -215,45 +242,68 @@ extension _PantryScreen on _ChefimShellState {
         .replaceAll('ç', 'c');
   }
 
-  Widget _pantrySearchField() {
-    final hasSearch = pantrySearchQuery.trim().isNotEmpty;
-
-    return TextField(
-      controller: pantrySearchController,
-      onChanged: setPantrySearch,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: 'Pesquisar na despensa',
-        hintStyle: type(11, color: muted),
-        prefixIcon: Icon(Icons.search, color: muted, size: 21),
-        suffixIcon: hasSearch
-            ? IconButton(
-                tooltip: 'Limpar pesquisa',
-                onPressed: clearPantrySearch,
-                icon: Icon(Icons.close, color: muted, size: 20),
-              )
-            : null,
-        filled: true,
-        fillColor: surface,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: green, width: 1.4),
+  Widget _pantrySummaryItem(String label, int count, IconData icon,
+      Color color, PantryFilter filter) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setPantryFilter(filter),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 5),
+              Text('$count', style: type(23, bold: true, color: color)),
+              Text(label, style: type(11), textAlign: TextAlign.center),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _openPantrySearch() async {
+    var query = pantrySearchQuery;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: surface,
+        title: Text('Pesquisar produto', style: type(20, bold: true)),
+        content: TextFormField(
+          initialValue: query,
+          autofocus: true,
+          style: type(15),
+          textInputAction: TextInputAction.search,
+          onChanged: (value) => query = value,
+          onFieldSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+          decoration: InputDecoration(
+            hintText: 'Nome, marca ou código',
+            hintStyle: type(12, color: muted),
+            prefixIcon: Icon(Icons.search, color: darkGreen),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, query.trim()),
+            child: const Text('Pesquisar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result.isEmpty) {
+      clearPantrySearch();
+    } else {
+      pantrySearchController.text = result;
+      setPantrySearch(result);
+    }
   }
 
   String _pantrySectionTitle() {
@@ -272,20 +322,20 @@ extension _PantryScreen on _ChefimShellState {
   Widget _pantryFilterChip({
     required PantryFilter filter,
     required String label,
-    required IconData icon,
   }) {
     final selected = pantryFilter == filter;
 
     return ChoiceChip(
       selected: selected,
       showCheckmark: false,
-      selectedColor: green,
+      selectedColor: softGreen,
       backgroundColor: surface,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       side: BorderSide(color: selected ? green : line),
-      avatar: Icon(icon, size: 17, color: selected ? Colors.white : darkGreen),
       label: Text(
         label,
-        style: type(10, bold: selected, color: selected ? Colors.white : ink),
+        style: type(12, bold: selected, color: selected ? darkGreen : ink),
       ),
       onSelected: (_) => setPantryFilter(filter),
     );
@@ -369,7 +419,7 @@ extension _PantryScreen on _ChefimShellState {
         : days < 0
         ? red
         : days <= expiryWarningDays
-        ? const Color(0xFFE08A00)
+        ? (nightMode.value ? const Color(0xFFFFC46B) : const Color(0xFFAD6500))
         : darkGreen;
 
     return panel(
@@ -383,7 +433,15 @@ extension _PantryScreen on _ChefimShellState {
               children: [
                 Text(product.name, style: type(13, bold: true)),
                 const SizedBox(height: 3),
-                Text(_expiryText(product), style: type(11, color: statusColor)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(_expiryText(product), style: type(11, bold: true, color: statusColor)),
+                ),
+                const SizedBox(height: 4),
                 Text(
                   product.hasPackageInfo
                       ? '${product.packageLabel} • Total: '
@@ -821,6 +879,50 @@ extension _PantryScreen on _ChefimShellState {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Não foi possível remover o produto.')),
       );
+    }
+  }
+
+  Future<void> _clearPantry() async {
+    if (pantryClearing || products.isEmpty) return;
+    final userId = currentUserId;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Limpar despensa?'),
+        content: const Text(
+          'Todos os produtos da sua despensa serão excluídos permanentemente.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Limpar despensa'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || currentUserId != userId || pantryClearing) return;
+
+    refresh(() => pantryClearing = true);
+    try {
+      await DatabaseService.instance.clearPantry(userId: userId);
+      if (!mounted || currentUserId != userId) return;
+      await loadProducts();
+      if (!mounted || currentUserId != userId) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Despensa limpa com sucesso.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível limpar a despensa.')),
+      );
+    } finally {
+      if (mounted) refresh(() => pantryClearing = false);
     }
   }
 }
@@ -1275,10 +1377,14 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _isEditing ? 'Editar produto' : 'Adicionar produto',
-              style: type(20, bold: true),
-            ),
+            Row(children: [
+              badge(Icons.inventory_2_outlined, softGreen, darkGreen, size: 44),
+              const SizedBox(width: 12),
+              Expanded(child: Text(
+                _isEditing ? 'Editar produto' : 'Adicionar à despensa',
+                style: type(20, bold: true),
+              )),
+            ]),
             const SizedBox(height: 5),
             Text(
               _isEditing
@@ -1287,7 +1393,9 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
               style: type(12, color: muted),
             ),
             const SizedBox(height: 20),
-            Text('Foto do produto (opcional)', style: type(12, bold: true)),
+            field('Nome do produto', 'Ex.: Café', _nameController),
+            const SizedBox(height: 16),
+            Text('Foto do produto (opcional)', style: type(13, bold: true)),
             const SizedBox(height: 9),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -1328,14 +1436,14 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
               ],
             ),
             const SizedBox(height: 18),
-            field('Nome do produto', 'Ex.: Café', _nameController),
-            const SizedBox(height: 14),
+            Text('Quanto você tem?', style: type(16, bold: true)),
+            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: field(
-                    'Capacidade por embalagem',
+                    'Por embalagem',
                     'Ex.: 500',
                     _capacityController,
                     keyboard: const TextInputType.numberWithOptions(
@@ -1348,10 +1456,11 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Unidade de medida', style: type(12, bold: true)),
+                      Text('Unidade', style: type(12, bold: true)),
                       const SizedBox(height: 7),
                       DropdownButtonFormField<String>(
                         initialValue: _unit,
+                        isExpanded: true,
                         decoration: input('Unidade'),
                         items: _availableUnits
                             .map(
@@ -1377,12 +1486,7 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            field(
-              'Quantidade de embalagens',
-              'Ex.: 2',
-              _packageCountController,
-              keyboard: TextInputType.number,
-            ),
+            packageCountField(_packageCountController, enabled: !_saving),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,

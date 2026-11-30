@@ -2009,14 +2009,14 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              isEditing
-                  ? 'Conferir dados do produto'
-                  : isManualRegistration
-                  ? 'Cadastrar produto manualmente'
-                  : 'Confirmar produto',
-              style: type(20, bold: true),
-            ),
+            Row(children: [
+              badge(Icons.qr_code_scanner_outlined, softGreen, darkGreen, size: 44),
+              const SizedBox(width: 12),
+              Expanded(child: Text(
+                isEditing ? 'Conferir produto' : 'Adicionar à despensa',
+                style: type(20, bold: true),
+              )),
+            ]),
             const SizedBox(height: 5),
             Text(
               isManualRegistration
@@ -2028,29 +2028,24 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
               style: type(12, color: muted),
             ),
             const SizedBox(height: 14),
-            Text('Foto do produto', style: type(12, bold: true)),
+            field('Nome do produto', 'Ex.: Feijão', nameController),
+            const SizedBox(height: 14),
+            Text('Foto do produto (opcional)', style: type(13, bold: true)),
             const SizedBox(height: 8),
-            Center(child: _productImagePreview()),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
+            Row(children: [
+              SizedBox(width: 90, height: 90, child: _productImagePreview()),
+              const SizedBox(width: 12),
+              Expanded(child: OutlinedButton.icon(
                 onPressed: saving ? null : _chooseProductImage,
                 icon: const Icon(Icons.add_a_photo_outlined),
                 label: Text(
                   pendingProductImage != null ||
                           selectedImageLocation?.trim().isNotEmpty == true
-                      ? 'Alterar ou remover foto'
+                      ? 'Alterar foto'
                       : 'Adicionar foto',
                 ),
-              ),
-            ),
-            Text(
-              'A foto da embalagem é independente '
-              'da foto usada para ler a tabela '
-              'nutricional.',
-              style: type(10, color: muted),
-            ),
+              )),
+            ]),
             if (widget.barcode != null) ...[
               const SizedBox(height: 14),
               Text('Código de barras', style: type(12, bold: true)),
@@ -2068,14 +2063,14 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            field('Nome do produto', 'Ex.: Feijão', nameController),
-            const SizedBox(height: 14),
+            Text('Quanto você tem?', style: type(16, bold: true)),
+            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: field(
-                    'Capacidade por embalagem',
+                    'Por embalagem',
                     'Ex.: 150',
                     capacityController,
                     keyboard: const TextInputType.numberWithOptions(
@@ -2088,10 +2083,11 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Unidade de medida', style: type(12, bold: true)),
+                      Text('Unidade', style: type(12, bold: true)),
                       const SizedBox(height: 7),
                       DropdownButtonFormField<String>(
                         initialValue: unit,
+                        isExpanded: true,
                         decoration: input('Unidade'),
                         items: units
                             .map(
@@ -2101,7 +2097,7 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
                               ),
                             )
                             .toList(),
-                        onChanged: (value) {
+                        onChanged: saving ? null : (value) {
                           if (value != null) {
                             setState(() {
                               unit = value;
@@ -2115,14 +2111,7 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            field(
-              isEditing
-                  ? 'Quantidade atual de embalagens'
-                  : 'Quantidade de embalagens',
-              'Ex.: 3',
-              packageCountController,
-              keyboard: TextInputType.number,
-            ),
+            packageCountField(packageCountController, enabled: !saving),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -2207,10 +2196,8 @@ class _ScannedProductFormSheetState extends State<_ScannedProductFormSheet> {
             const SizedBox(height: 14),
             ExpansionTile(
               initiallyExpanded:
-                  catalog == null ||
-                  !catalog.hasNutrition ||
                   nutritionReadFromLabel ||
-                  catalog.source.contains('Rótulo fotografado'),
+                  (catalog?.source.contains('Rótulo fotografado') ?? false),
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 8),
               title: Text(

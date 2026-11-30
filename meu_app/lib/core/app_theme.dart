@@ -2,8 +2,10 @@ part of '../main.dart';
 
 final nightMode = ValueNotifier<bool>(false);
 
+const chefimPrimary = Color(0xFF32B43A);
+
 Color get green =>
-    nightMode.value ? const Color(0xFF52CE64) : const Color(0xFF32B43A);
+    nightMode.value ? const Color(0xFF52CE64) : chefimPrimary;
 Color get darkGreen =>
     nightMode.value ? const Color(0xFF7BE18A) : const Color(0xFF248A2A);
 Color get softGreen =>

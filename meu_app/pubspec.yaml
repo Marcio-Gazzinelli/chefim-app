@@ -39,6 +39,8 @@ flutter:
 
   assets:
      - assets/animations/chefim_loading.webp
+     - assets/mercado_br.json
+     - assets/images/mascote_chefim.png
 
 flutter_launcher_icons:
   android: true

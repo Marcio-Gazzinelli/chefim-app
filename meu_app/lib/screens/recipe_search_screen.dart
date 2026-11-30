@@ -24,11 +24,13 @@ class _ScaledRecipesPageState extends State<ScaledRecipesPage> {
   @override
   void initState() {
     super.initState();
+    DatabaseService.instance.recipeStockRevision.addListener(_loadRecipes);
     _loadRecipes();
   }
 
   @override
   void dispose() {
+    DatabaseService.instance.recipeStockRevision.removeListener(_loadRecipes);
     searchController.dispose();
     super.dispose();
   }

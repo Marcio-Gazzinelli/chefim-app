@@ -62,7 +62,8 @@ class PreferencesService {
   }
 
   Future<int> getExpiryWarningDays() async {
-    return await _preferences.getInt(_expiryWarningDaysKey) ?? 3;
+    final days = await _preferences.getInt(_expiryWarningDaysKey);
+    return const [1, 2, 3, 5, 7].contains(days) ? days! : 7;
   }
 
   Future<void> setExpiryWarningDays(int days) async {

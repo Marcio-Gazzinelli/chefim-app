@@ -5,7 +5,7 @@ import { ingredientMarkers, normalizePreparation, recoverLiteralMeasures, recove
 import { parseRecipeJson } from "./recipe_json.js";
 import { sameIngredientIdentity, vegetableKey } from "./recipe_identity.js";
 import { localizeRecipeIngredients } from "./recipe_language.js";
-import { harmonizeReferenceRatios, missingCharacteristicIngredients, referenceIdentityPlan } from "./recipe_reference_ratios.js";
+import { brazilianMarketPlan, harmonizeReferenceRatios, missingCharacteristicIngredients, referenceIdentityPlan } from "./recipe_reference_ratios.js";
 
 const MODEL = "@cf/openai/gpt-oss-20b";
 
@@ -195,6 +195,8 @@ function parseProximity(value) {
         missing,
         substitutions,
         techniqueConflict: value.conflito_tecnica === true,
+        availableMarket: Array.isArray(value.disponiveis_mercado)
+            ? value.disponiveis_mercado.filter(validText).slice(0, 40).map(name => name.slice(0, 160)) : [],
     };
 }
 
@@ -325,6 +327,8 @@ function productMatchesIngredient(product, ingredient) {
     const productName = normalizeText(product.nome);
     const ingredientName = normalizeText(ingredient.nome);
     if (sameIngredientIdentity(product.nome, ingredient.nome)) return true;
+    const riceForm = /\b(?:macarrao|massa|panquecas?|vinagre|farinha|papel|folhas?|oleo|leite|bebida|biscoitos?|bolachas?|creme|flocos|farelo|amido) de arroz\b|\brice (?:flour pancakes?|flour|pancakes?|noodles?|vinegar|paper|milk|oil|cakes?)\b/;
+    if (productName.match(riceForm)?.[0] !== ingredientName.match(riceForm)?.[0]) return false;
     // Não conte um derivado ou outra variedade como o legume selecionado.
     if (vegetableKey(product.nome)) return false;
     if (productName === ingredientName ||
@@ -1033,6 +1037,7 @@ export default {
                                 modo: generationMode,
                                 proximidade: usesReference ? proximity : null,
                                 identidade_referencia: usesReference ? referenceIdentityPlan(reference, products, proximity) : null,
+                                adaptacoes_mercado: usesReference ? brazilianMarketPlan(reference, products, proximity) : [],
                                 referencia: usesReference ? reference : null,
                                 ...(repairing ? {
                                     erro_validacao: lastValidationError,

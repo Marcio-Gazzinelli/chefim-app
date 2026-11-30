@@ -1,0 +1,14 @@
+[
+  {"nomes":["rice flour pancakes","rice paper","rice paper wrappers","papel de arroz","folhas de arroz"],"alternativa":"alface americana","uso":"Apenas em rolinho frio. Use folhas grandes inteiras e seque antes de enrolar. Preserve a montagem e sirva fresco. Nunca frite a alface.","rolinho_frio":true},
+  {"nomes":["rice noodles","thin rice noodles","rice vermicelli","macarrão de arroz","bifum"],"alternativa":"macarrão cabelo de anjo","uso":"Para recheio em fios. Cozinhe conforme a embalagem, escorra e esfrie para recheio frio. Contém trigo. Preserve restrições de glúten."},
+  {"nomes":["fish sauce","thai fish sauce","nuoc mam","molho de peixe"],"alternativa":"shoyu","uso":"Para temperar um molho salgado. Comece com pouco e ajuste com água e limão. O sabor muda. Verifique restrições de soja e trigo."},
+  {"nomes":["rice vinegar","rice wine vinegar","vinagre de arroz"],"alternativa":"vinagre de maçã","uso":"Para acidez em molho. Ajuste a dose ao paladar."},
+  {"nomes":["shallot","shallots","chalota","chalotas"],"alternativa":"cebola roxa","uso":"Ajuste por peso ou volume, pois o tamanho varia."},
+  {"nomes":["baby gem lettuce","little gem lettuce","alface baby gem"],"alternativa":"alface americana","uso":"Use folhas firmes para servir ou enrolar."},
+  {"nomes":["caster sugar","açúcar extrafino"],"alternativa":"açúcar refinado","uso":"Ajuste a dissolução conforme o preparo."},
+  {"nomes":["buttermilk","leitelho"],"alternativa":"leite com limão","uso":"Somente quando a função principal for acidificar a massa. Liste leite e limão separadamente. Verifique restrições a leite."},
+  {"nomes":["kaffir lime leaves","makrut lime leaves","folhas de limão makrut"]},
+  {"nomes":["galangal","galanga"]},
+  {"nomes":["gochujang"]},
+  {"nomes":["garam masala"]}
+]

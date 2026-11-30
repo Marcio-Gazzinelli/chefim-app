@@ -83,7 +83,7 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       List<TheMealDbRankedRecipe> ranking = const [];
       try {
         ranking = await TheMealDbRankingService.instance
-            .searchAndRankProducts(products: recognized);
+            .searchAndRankProducts(products: recognized, pantryProducts: widget.pantryProducts);
       } catch (error) {
         debugPrint(
           'Chefim: referências indisponíveis; usando geração direta: $error',

@@ -85,6 +85,6 @@ void main() {
     final missing = chefim.RecipeIngredientAvailabilityService.instance
         .missingIngredients(recipe: recipe, pantryProducts: pantry);
 
-    expect(missing.map((ingredient) => ingredient.name), ['Queijo parmesão']);
+    expect(missing.map((ingredient) => ingredient.name), ['Espaguete', 'Queijo parmesão']);
   });
 }

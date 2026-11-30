@@ -19,7 +19,7 @@ class _ChefimShellState extends State<ChefimShell> {
   final products = <Product>[];
 
   PantryFilter pantryFilter = PantryFilter.all;
-  int expiryWarningDays = 3;
+  int expiryWarningDays = 7;
 
   final TextEditingController pantrySearchController =
       TextEditingController();
@@ -28,11 +28,13 @@ class _ChefimShellState extends State<ChefimShell> {
 
   bool sessionLoading = true;
   bool productsLoading = true;
+  bool pantryClearing = false;
   String? productsError;
 
   @override
   void initState() {
     super.initState();
+    DatabaseService.instance.recipeStockRevision.addListener(loadProducts);
 
     NotificationDestinationController.instance.destination
         .addListener(_handleNotificationDestination);
@@ -42,6 +44,7 @@ class _ChefimShellState extends State<ChefimShell> {
 
   @override
   void dispose() {
+    DatabaseService.instance.recipeStockRevision.removeListener(loadProducts);
     NotificationDestinationController.instance.destination
         .removeListener(_handleNotificationDestination);
 
@@ -74,9 +77,9 @@ class _ChefimShellState extends State<ChefimShell> {
       final savedDays = await PreferencesService.instance
           .getExpiryWarningDays();
 
-      return savedDays > 0 ? savedDays : 3;
+      return savedDays > 0 ? savedDays : 7;
     } catch (_) {
-      return 3;
+      return 7;
     }
   }
 
@@ -450,6 +453,44 @@ class _ChefimShellState extends State<ChefimShell> {
     await _reloadExpiryWarningDays();
   }
 
+  Future<void> _showAddProductOptions() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text('Adicionar à despensa', style: type(20, bold: true)),
+              ),
+              ListTile(
+                leading: badge(Icons.qr_code_scanner_outlined, softGreen, darkGreen, size: 46),
+                title: const Text('Escanear produto'),
+                subtitle: const Text('Usar o código de barras'),
+                onTap: () => Navigator.pop(sheetContext, 'scan'),
+              ),
+              ListTile(
+                leading: badge(Icons.edit_note_rounded, softGreen, darkGreen, size: 46),
+                title: const Text('Adicionar manualmente'),
+                subtitle: const Text('Preencher os dados do produto'),
+                onTap: () => Navigator.pop(sheetContext, 'manual'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'scan') await scanProduct();
+    if (action == 'manual') await addProduct();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (sessionLoading) {
@@ -466,6 +507,14 @@ class _ChefimShellState extends State<ChefimShell> {
     return Scaffold(
       backgroundColor: canvas,
       body: SafeArea(child: pages[tab]),
+      floatingActionButton: tab == 3 ? null : FloatingActionButton(
+        tooltip: 'Adicionar produto',
+        backgroundColor: green,
+        foregroundColor: nightMode.value ? const Color(0xFF172019) : Colors.white,
+        shape: const CircleBorder(),
+        onPressed: _showAddProductOptions,
+        child: const Icon(Icons.add_rounded, size: 32),
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(

@@ -546,7 +546,22 @@ class IngredientNormalizerService {
     NormalizedIngredient(
       key: 'molho_tomate',
       name: 'Molho de tomate',
-      searchTerms: ['tomato sauce', 'passata', 'tomato puree'],
+      searchTerms: ['tomato sauce'],
+    ),
+    NormalizedIngredient(
+      key: 'pure_tomate',
+      name: 'Purê de tomate',
+      searchTerms: ['tomato puree'],
+    ),
+    NormalizedIngredient(
+      key: 'passata',
+      name: 'Passata',
+      searchTerms: ['passata'],
+    ),
+    NormalizedIngredient(
+      key: 'polpa_tomate',
+      name: 'Polpa de tomate',
+      searchTerms: ['tomato pulp'],
     ),
     NormalizedIngredient(
       key: 'extrato_tomate',
@@ -1141,13 +1156,10 @@ class IngredientNormalizerService {
     'mostarda': ['mostarda', 'mustard', 'dijon mustard'],
     'maionese': ['maionese', 'mayonnaise'],
     'molho_soja': ['molho de soja', 'shoyu', 'soy sauce'],
-    'molho_tomate': [
-      'molho de tomate',
-      'polpa de tomate',
-      'passata',
-      'tomato sauce',
-      'tomato puree',
-    ],
+    'molho_tomate': ['molho de tomate', 'molho ao sugo', 'sugo de tomate', 'sugo', 'tomato sauce'],
+    'pure_tomate': ['pure de tomate', 'tomato puree'],
+    'passata': ['passata', 'passata de tomate', 'tomato passata'],
+    'polpa_tomate': ['polpa de tomate', 'tomato pulp'],
     'extrato_tomate': ['extrato de tomate', 'tomato paste'],
     'ketchup': ['ketchup', 'catchup', 'tomato ketchup'],
     'caldo': [
@@ -1716,6 +1728,11 @@ class IngredientNormalizerService {
     NormalizedIngredient? bestMatch;
     var longestMatch = 0;
     for (final ingredient in _ingredients) {
+      if (ingredient.key == 'arroz' &&
+          RegExp(r'\b(?:macarrao|massa|panquecas?|vinagre|farinha|papel|folhas?|oleo|leite|bebida|biscoitos?|bolachas?|creme|flocos|farelo|amido) de arroz\b|\brice (?:flour|noodles?|pancakes?|vinegar|paper|milk|oil|cakes?)\b')
+              .hasMatch(text)) {
+        continue;
+      }
       final excluded = _exclusions[ingredient.key] ?? [];
       if (excluded.any(
         (value) => _containsPhrase(text, normalizeText(value)),
@@ -1763,6 +1780,220 @@ class IngredientNormalizerService {
       varietyKey: bestVariety?.key,
       varietyName: bestVariety?.name,
     );
+  }
+
+  // Equivalências do nome completo para conferência física de estoque.
+  // Termos de busca podem incluir substituições e não servem como identidade.
+  static const _stockNames = {
+    'all purpose flour': 'farinha de trigo',
+    'aubergine': 'berinjela',
+    'azeite de oliva': 'azeite',
+    'baking powder': 'fermento quimico',
+    'baking soda': 'bicarbonato de sodio',
+    'barbecue sauce': 'molho barbecue',
+    'barbeque sauce': 'molho barbecue',
+    'basil': 'manjericao',
+    'batatas': 'batata',
+    'bay leaf': 'folha de louro',
+    'bay leaves': 'folhas de louro',
+    'bbq sauce': 'molho barbecue',
+    'beans': 'feijao',
+    'beef': 'carne bovina',
+    'beef broth': 'caldo de carne',
+    'beef stock': 'caldo de carne',
+    'beetroot': 'beterraba',
+    'bell pepper': 'pimentao',
+    'black beans': 'feijao preto',
+    'black pepper': 'pimenta do reino',
+    'bread': 'pao',
+    'bread rolls': 'paes',
+    'broccoli': 'brocolis',
+    'broth': 'caldo',
+    'brown rice': 'arroz integral',
+    'brown sugar': 'acucar mascavo',
+    'buns': 'paes',
+    'burger buns': 'paes de hamburguer',
+    'butter': 'manteiga',
+    'cabbage': 'repolho',
+    'canned tomatoes': 'tomates enlatados',
+    'carrot': 'cenoura',
+    'carrots': 'cenoura',
+    'cauliflower': 'couve flor',
+    'cebolas': 'cebola',
+    'celery': 'aipo',
+    'cenouras': 'cenoura',
+    'cheese': 'queijo',
+    'cherry tomatoes': 'tomates cereja',
+    'chicken': 'frango',
+    'chicken breast': 'peito de frango',
+    'chicken breasts': 'peitos de frango',
+    'chicken broth': 'caldo de frango',
+    'chicken stock': 'caldo de frango',
+    'chickpeas': 'grao de bico',
+    'chives': 'cebolinha',
+    'chocolate powder': 'chocolate em po',
+    'chopped tomatoes': 'tomates picados',
+    'cilantro': 'coentro',
+    'cinnamon': 'canela',
+    'cocoa powder': 'cacau em po',
+    'coconut milk': 'leite de coco',
+    'condensed milk': 'leite condensado',
+    'coriander': 'coentro',
+    'courgette': 'abobrinha',
+    'cream': 'creme de leite',
+    'cucumber': 'pepino',
+    'cumin': 'cominho',
+    'dark chocolate': 'chocolate amargo',
+    'dill': 'endro',
+    'double cream': 'creme de leite com alto teor de gordura',
+    'egg': 'ovo',
+    'egg whites': 'claras de ovo',
+    'egg yolk': 'gema de ovo',
+    'eggplant': 'berinjela',
+    'eggs': 'ovo',
+    'fish': 'peixe',
+    'flour': 'farinha',
+    'garlic': 'alho',
+    'garlic clove': 'dente de alho',
+    'garlic cloves': 'dentes de alho',
+    'ginger': 'gengibre',
+    'green bell pepper': 'pimentao verde',
+    'green pepper': 'pimenta verde',
+    'ground beef': 'carne bovina moida',
+    'ground black pepper': 'pimenta do reino moida',
+    'ground pork': 'carne suina moida',
+    'hamburger buns': 'paes de hamburguer',
+    'heavy cream': 'creme de leite fresco',
+    'honey': 'mel',
+    'icing sugar': 'acucar de confeiteiro',
+    'leek': 'alho poro',
+    'leeks': 'alhos poros',
+    'lemon': 'limao',
+    'lemon juice': 'suco de limao',
+    'lemon zest': 'raspas de limao',
+    'lentils': 'lentilhas',
+    'manteiga de amendoim': 'pasta de amendoim',
+    'margarine': 'margarina',
+    'massa alimenticia': 'macarrao',
+    'milk': 'leite',
+    'milk powder': 'leite em po',
+    'minced beef': 'carne bovina moida',
+    'minced pork': 'carne suina moida',
+    'molho ao sugo': 'molho de tomate',
+    'mozzarella': 'mucarela',
+    'mushroom': 'cogumelo',
+    'mushrooms': 'cogumelos',
+    'nutmeg': 'noz moscada',
+    'oil': 'oleo',
+    'olive oil': 'azeite',
+    'onion': 'cebola',
+    'onions': 'cebola',
+    'ovos': 'ovo',
+    'parmesan': 'parmesao',
+    'parmesan cheese': 'queijo parmesao',
+    'parsley': 'salsinha',
+    'passata de tomate': 'passata',
+    'pasta': 'macarrao',
+    'peanut butter': 'pasta de amendoim',
+    'peas': 'ervilhas',
+    'pepper': 'pimenta',
+    'plain flour': 'farinha de trigo',
+    'pork': 'carne suina',
+    'pork chops': 'bistecas de porco',
+    'pork loin': 'lombo suino',
+    'pork mince': 'carne suina moida',
+    'pork shoulder': 'paleta suina',
+    'potato': 'batata',
+    'potatoes': 'batata',
+    'powdered milk': 'leite em po',
+    'prawns': 'camaroes',
+    'pulled pork': 'carne suina desfiada',
+    'pumpkin': 'abobora',
+    'red bell pepper': 'pimentao vermelho',
+    'red cabbage': 'repolho roxo',
+    'red onion': 'cebola roxa',
+    'red pepper': 'pimenta vermelha',
+    'rice': 'arroz',
+    'rice flour': 'farinha de arroz',
+    'rice noodles': 'macarrao de arroz',
+    'rice pancakes': 'panqueca de arroz',
+    'rice paper': 'papel de arroz',
+    'rice vinegar': 'vinagre de arroz',
+    'rosemary': 'alecrim',
+    'salmon': 'salmao',
+    'salt': 'sal',
+    'sea salt': 'sal marinho',
+    'self raising flour': 'farinha de trigo com fermento',
+    'shrimp': 'camarao',
+    'sour cream': 'creme azedo',
+    'soy sauce': 'molho de soja',
+    'spaghetti': 'espaguete',
+    'spring onions': 'cebolinhas',
+    'stock': 'caldo',
+    'sugar': 'acucar',
+    'sugo': 'molho de tomate',
+    'sugo de tomate': 'molho de tomate',
+    'sunflower oil': 'oleo de girassol',
+    'sweet potato': 'batata doce',
+    'sweet potatoes': 'batatas doces',
+    'thyme': 'tomilho',
+    'tomates': 'tomate',
+    'tomato': 'tomate',
+    'tomato passata': 'passata',
+    'tomato paste': 'extrato de tomate',
+    'tomato pulp': 'polpa de tomate',
+    'tomato puree': 'pure de tomate',
+    'tomato sauce': 'molho de tomate',
+    'tomatoes': 'tomate',
+    'tuna': 'atum',
+    'turmeric': 'curcuma',
+    'unsalted butter': 'manteiga sem sal',
+    'vanilla extract': 'extrato de baunilha',
+    'vegetable broth': 'caldo de legumes',
+    'vegetable oil': 'oleo vegetal',
+    'vegetable stock': 'caldo de legumes',
+    'vegetable stock cube': 'cubo de caldo de legumes',
+    'vinegar': 'vinagre',
+    'water': 'agua',
+    'white cabbage': 'repolho branco',
+    'white rice': 'arroz branco',
+    'white sugar': 'acucar branco',
+    'whole milk': 'leite integral',
+    'worcestershire sauce': 'molho ingles',
+    'yeast': 'fermento biologico',
+    'yoghurt': 'iogurte',
+    'yogurt': 'iogurte',
+    'zucchini': 'abobrinha',
+  };
+
+  String stockName(String name, {String? brand}) {
+    var text = normalizeText(name.replaceAll(
+      RegExp(r'\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|unidades?)\b', caseSensitive: false), ' '));
+    final label = normalizeText(brand ?? '');
+    if (label.isNotEmpty && text != label) {
+      text = ' $text '.replaceAll(' $label ', ' ').trim();
+    }
+    text = text.replaceAll(RegExp(r'\b(?:camil|barilla|italac|sadia|renata|tio joao)\b'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ').trim();
+    text = text.replaceFirst(RegExp(r' (?:picad[oa]s?|fatiad[oa]s?|descascad[oa]s?|em cubos|em rodelas)$'), '');
+    return _stockNames[text] ?? text;
+  }
+
+  // Só aceita a variedade quando o nome inteiro a identifica. Por exemplo,
+  // "biscoito de arroz integral" não identifica um lote de arroz integral.
+  IdentifiedIngredient? stockVariety(String name) {
+    final item = identifyDetailed(name);
+    if (item == null) return null;
+    final base = normalizeText(item.categoryName);
+    if (name == base) return item;
+    for (final variety in _varieties[item.categoryKey] ?? const <IngredientVariety>[]) {
+      if (variety.key != item.varietyKey) continue;
+      for (final alias in [variety.name, ...variety.aliases]) {
+        final word = normalizeText(alias);
+        if (name == word || name == '$base $word') return item;
+      }
+    }
+    return null;
   }
 
   IngredientMatch compareIngredients({

@@ -34,6 +34,7 @@ function tokens(text) {
 }
 
 const ignored = new Set(["de", "da", "do", "das", "dos", "e", "ou", "para", "com", "em", "a", "o", "os", "as", "um", "uma", "ao", "aos"]);
+const preparationWord = /^(?:picad|fatiad|ralad|cortad|triturad|amassad|moid|cozid|descascad|refogad|dourad|desfiad|fresc|sec)[oa]s?$/u;
 
 // Reconhece nomes explícitos imediatamente antes/depois de um marcador,
 // sem tentar interpretar o prato inteiro. Nomes completos vencem abreviações.
@@ -46,7 +47,7 @@ function boundaryMatch(text, ingredients, side) {
         const aliases = [{ words: parts, exact: true }];
         if (parts.length > 1) {
             for (const part of [parts[0], parts.at(-1)]) {
-                if (part.length >= 3 && !ignored.has(part)) aliases.push({ words: [part], exact: false });
+                if (part.length >= 3 && !ignored.has(part) && !preparationWord.test(part)) aliases.push({ words: [part], exact: false });
             }
         }
         for (const alias of aliases) {
@@ -111,6 +112,15 @@ export function normalizePreparationStep(step, ingredients) {
                 // Repare referências numéricas antigas somente com evidência
                 // inequívoca. Não adivinhe se dois nomes forem plausíveis.
                 if (numeric && possible.length === 1 && evidence.every(item => item.safeIndices.includes(possible[0]))) index = possible[0];
+                else if (!numeric) {
+                    // Em "aqueça {{ingrediente:cebola}} de azeite", a ação
+                    // escrita continua válida sem atribuir a dose da cebola ao azeite.
+                    console.warn("Chefim: marcador nominal em conflito; mantido o ingrediente escrito na etapa.", { marcador: marker });
+                    result += prefix ? before.trimEnd() : before;
+                    cursor = markerEnd;
+                    if (!prefix && suffix) cursor += suffixOffset || (after.match(/^\s+/u)?.[0].length ?? 0);
+                    continue;
+                }
                 else throw new Error(`Marcador incompatível com o ingrediente citado no preparo: ${marker}. Use somente {{ingrediente:Nome exato}} sem repetir o nome.`);
             }
         }

@@ -61,6 +61,11 @@ extension _ProfileScreen on _ChefimShellState {
             () => open(ShoppingListPage(userId: currentUserId)),
           ),
           menu(
+            'Minhas receitas',
+            Icons.bookmark_border_rounded,
+            () => open(ScaledRecipesPage(userId: currentUserId)),
+          ),
+          menu(
             'Notificações',
             Icons.notifications_none,
             () => open(settingsPage(true)),

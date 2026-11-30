@@ -123,31 +123,11 @@ class RecipeSuggestionService {
     required RecipeIngredient ingredient,
   }) {
     for (final product in products) {
-      for (final term in ingredient.searchTerms) {
-        if (_matches(product.name, term)) {
-          return product;
-        }
+      if (RecipeIngredientAvailabilityService.instance.matchesProduct(product, ingredient.name)) {
+        return product;
       }
     }
-
     return null;
-  }
-
-  bool _matches(String productName, String ingredientName) {
-    final product = _normalize(productName);
-    final ingredient = _normalize(ingredientName);
-
-    if (product.isEmpty || ingredient.isEmpty) {
-      return false;
-    }
-
-    if (product == ingredient) {
-      return true;
-    }
-
-    final productWithBoundaries = ' $product ';
-
-    return productWithBoundaries.contains(' $ingredient ');
   }
 
   bool _isBasicIngredient(String value) {

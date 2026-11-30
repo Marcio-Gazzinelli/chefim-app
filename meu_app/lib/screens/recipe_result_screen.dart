@@ -33,6 +33,39 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
 
   late AiGeneratedRecipe recipe = widget.recipe;
   bool _adjusting = false;
+  bool _openingStock = false;
+  bool _stockUpdated = false;
+  late List<Product> _stock = widget.pantryProducts;
+
+  Future<void> _updateStock() async {
+    if (_openingStock || _stockUpdated || _adjusting) return;
+    setState(() => _openingStock = true);
+    try {
+      final stock = await DatabaseService.instance.getProducts(userId: widget.userId);
+      if (!mounted) return;
+      setState(() => _stock = stock);
+      final preview = RecipeIngredientAvailabilityService.instance.preview(recipe, stock);
+      final balances = await Navigator.of(context).push<Map<Product, double>>(
+        MaterialPageRoute(builder: (_) => _RecipeStockPage(
+          userId: widget.userId, balances: preview.after, pastaTypes: preview.pastaTypes, notices: preview.notices,
+        )),
+      );
+      if (!mounted || balances == null) return;
+      setState(() {
+        _stockUpdated = true;
+        _stock = [
+          for (final p in stock)
+            if ((balances[p] ?? p.quantity) > 0)
+              p.copyWith(quantity: balances[p] ?? p.quantity),
+        ];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Despensa atualizada.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível carregar a despensa.')));
+    } finally {
+      if (mounted) setState(() => _openingStock = false);
+    }
+  }
 
   Future<void> _adjustServings(int? servings) async {
     if (servings == null || servings == recipe.servings || _adjusting) return;
@@ -198,11 +231,11 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
     final availability = RecipeIngredientAvailabilityService.instance;
     final availableIngredients = availability.availableIngredients(
       recipe: recipe,
-      pantryProducts: widget.pantryProducts,
+      pantryProducts: _stock,
     );
     final missingIngredients = availability.missingIngredients(
       recipe: recipe,
-      pantryProducts: widget.pantryProducts,
+      pantryProducts: _stock,
     );
 
     final sections = {
@@ -300,7 +333,7 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
                         child: Text('$servings'),
                       ),
                   ],
-                  onChanged: _adjusting ? null : _adjustServings,
+                  onChanged: _adjusting || _openingStock ? null : _adjustServings,
                 ),
               ],
             ),
@@ -380,12 +413,151 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
             icon: const Icon(Icons.copy),
             label: const Text('Copiar receita'),
           ),
-          OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Gerar outra receita · Em breve'),
+          FilledButton.icon(
+            onPressed: _adjusting || _openingStock || _stockUpdated ? null : _updateStock,
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: Text(_stockUpdated ? 'Despensa atualizada' : 'Atualizar ingredientes'),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+class _RecipeStockPage extends StatefulWidget {
+  const _RecipeStockPage({required this.userId, required this.balances, required this.pastaTypes, required this.notices});
+  final int? userId;
+  final Map<Product, double> balances;
+  final Map<Product, Set<String>> pastaTypes;
+  final List<String> notices;
+
+  @override
+  State<_RecipeStockPage> createState() => _RecipeStockPageState();
+}
+
+class _RecipeStockPageState extends State<_RecipeStockPage> {
+  final selected = <Product>{};
+  bool saving = false;
+  String? error;
+
+  Future<void> _apply() async {
+    if (saving || selected.isEmpty || error != null) return;
+    setState(() => saving = true);
+    final changes = {for (final p in selected) p: widget.balances[p]!};
+    try {
+      await DatabaseService.instance.consumeRecipeStock(widget.userId, changes);
+    } catch (_) {
+      if (mounted) setState(() {
+        saving = false;
+        error = 'Não foi possível atualizar. Volte à receita e reabra a prévia para conferir os saldos.';
+      });
+      return;
+    }
+    if (mounted) Navigator.pop(context, changes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final balances = widget.balances;
+    final enabled = !saving && error == null;
+    final all = balances.isNotEmpty && selected.length == balances.length;
+    final colors = Theme.of(context).colorScheme;
+    final styles = Theme.of(context).textTheme;
+    return PopScope(
+      canPop: !saving,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Atualizar despensa')),
+        body: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              if (balances.isNotEmpty) ...[
+                Text('Quais produtos você usou?', style: styles.titleLarge),
+                const SizedBox(height: 6),
+                const Text('Confira o saldo de cada lote e marque os que deseja atualizar.'),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Selecionar tudo'),
+                  value: all,
+                  onChanged: !enabled ? null : (value) => setState(() {
+                    selected.clear();
+                    if (value == true) selected.addAll(balances.keys);
+                  }),
+                ),
+                for (final entry in balances.entries)
+                  Card.outlined(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    color: selected.contains(entry.key) ? colors.primaryContainer : null,
+                    child: CheckboxListTile(
+                      value: selected.contains(entry.key),
+                      title: Text(entry.key.name, style: styles.titleMedium),
+                      controlAffinity: ListTileControlAffinity.trailing,
+                      onChanged: !enabled ? null : (value) => setState(() {
+                        if (value == true) {
+                          selected.add(entry.key);
+                        } else {
+                          selected.remove(entry.key);
+                        }
+                      }),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (entry.key.expiryDate != null)
+                              Text('Validade · ${entry.key.date}'),
+                            Wrap(
+                              spacing: 16,
+                              runSpacing: 4,
+                              children: [
+                                Text('Antes  ${entry.key.quantityLabel}'),
+                                Text('Depois  ${_formatAmount(entry.value)} ${_displayUnit(entry.key.unit, entry.value)}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                            if (entry.value == 0) ...[
+                              const SizedBox(height: 6),
+                              Text('Será removido da despensa.',
+                                  style: TextStyle(color: colors.error)),
+                            ],
+                            if (widget.pastaTypes.containsKey(entry.key)) ...[
+                              const SizedBox(height: 8),
+                              Text('Confira o tipo de macarrão. A receita pede ${widget.pastaTypes[entry.key]!.join(', ')}.'),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Column(children: [
+                    Icon(Icons.kitchen_outlined, size: 40, color: colors.primary),
+                    const SizedBox(height: 12),
+                    Text(widget.notices.isEmpty ? 'Nenhum ingrediente encontrado na despensa.'
+                        : 'Nenhum saldo disponível para baixa automática.',
+                        textAlign: TextAlign.center, style: styles.titleMedium),
+                  ]),
+                ),
+              for (final notice in widget.notices)
+                ListTile(leading: const Icon(Icons.info_outline), title: Text(notice)),
+              if (error != null) Text(error!, style: TextStyle(color: colors.error)),
+            ],
+          ),
+        ),
+        bottomNavigationBar: balances.isEmpty ? null : SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton.icon(
+              onPressed: !enabled || selected.isEmpty ? null : _apply,
+              icon: const Icon(Icons.check),
+              label: Text(saving ? 'Atualizando…' : selected.isEmpty
+                  ? 'Atualizar despensa' : 'Atualizar despensa (${selected.length})'),
+            ),
+          ),
+        ),
       ),
     );
   }

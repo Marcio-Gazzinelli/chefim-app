@@ -64,6 +64,7 @@ class TheMealDbRankedRecipe {
     required this.proximity,
     this.exactMatches = 0,
     this.substitutions = const [],
+    this.availableMarketIngredients = const [],
   });
 
   final Recipe recipe;
@@ -72,6 +73,7 @@ class TheMealDbRankedRecipe {
   final int score;
   final int exactMatches;
   final List<String> substitutions;
+  final List<String> availableMarketIngredients;
   final CulinaryProximity proximity;
 
   int get matchedCount => matchedIngredients.length;
@@ -84,6 +86,7 @@ class TheMealDbRankedRecipe {
         ...proximity.toRequestJson(),
         'ingredientes_cobertos': matchedIngredients,
         'substituicoes': substitutions,
+        'disponiveis_mercado': availableMarketIngredients,
       };
 }
 
@@ -170,6 +173,7 @@ class TheMealDbRankingService {
 
   Future<List<TheMealDbRankedRecipe>> searchAndRankProducts({
     required List<Product> products,
+    List<Product> pantryProducts = const [],
   }) async {
     final usableProducts = products
         .where((product) {
@@ -187,7 +191,10 @@ class TheMealDbRankingService {
       ],
     );
 
-    return _searchAndRankSelection(selection);
+    return _searchAndRankSelection(selection, [
+      for (final p in [...products, ...pantryProducts])
+        if (p.quantity.isFinite && p.quantity > 0 && (p.days ?? 0) >= 0) p.name,
+    ]);
   }
 
   Future<List<TheMealDbRankedRecipe>> searchAndRank({
@@ -196,20 +203,22 @@ class TheMealDbRankingService {
     final selection = _identifySelection(
       [for (final name in productNames) _ProductSelectionInput(name, null)],
     );
-    return _searchAndRankSelection(selection);
+    return _searchAndRankSelection(selection, productNames);
   }
 
   Future<List<TheMealDbRankedRecipe>> _searchAndRankSelection(
     List<_PantrySelection> selection,
+    List<String> pantryNames,
   ) async {
     if (selection.isEmpty) return [];
+    final market = await _marketCosts(pantryNames);
 
     final primaryTermGroups = [
       for (final item in selection)
         _normalizer.searchTermsForIngredient(item.ingredient),
     ];
     final recipes = await _loadRecipes(primaryTermGroups);
-    var ranking = await compute(_rankInBackground, (recipes, selection));
+    var ranking = await compute(_rankInBackground, (recipes, selection, market));
 
     if (ranking.isNotEmpty &&
         ranking.first.matchedCount == selection.length &&
@@ -236,7 +245,7 @@ class TheMealDbRankingService {
       };
       ranking = await compute(
         _rankInBackground,
-        (combined.values.toList(), selection),
+        (combined.values.toList(), selection, market),
       );
     } catch (_) {
       if (ranking.isEmpty) rethrow;
@@ -382,9 +391,10 @@ class TheMealDbRankingService {
 
   List<TheMealDbRankedRecipe> _rank(
     Iterable<Recipe> recipes,
-    List<_PantrySelection> selection,
-  ) {
-    return recipes.map((recipe) => _evaluate(recipe, selection)).toList()
+    List<_PantrySelection> selection, [
+    Map<String, double> market = const {},
+  ]) {
+    return recipes.map((recipe) => _evaluate(recipe, selection, market)).toList()
       ..sort((a, b) {
         final confidence = b.confidence.compareTo(a.confidence);
         if (confidence != 0) return confidence;
@@ -409,6 +419,7 @@ class TheMealDbRankingService {
   TheMealDbRankedRecipe _evaluate(
     Recipe recipe,
     List<_PantrySelection> selection,
+    Map<String, double> market,
   ) {
     var assignments = <BigInt, _IngredientAssignment>{
       BigInt.zero: const _IngredientAssignment(),
@@ -586,7 +597,14 @@ class TheMealDbRankingService {
     if (hardTechniqueConflict) {
       confidence = confidence.clamp(0.0, 0.55).toDouble();
     }
-    confidence = confidence.clamp(0.0, 1.0).toDouble();
+    final available = <String>[];
+    var marketPenalty = 0.0;
+    for (final name in recipe.ingredients.map((item) => item.name).toSet()) {
+      final cost = market[_normalizer.normalizeText(name)];
+      if (cost == 0) available.add(name);
+      if (cost != null) marketPenalty += cost;
+    }
+    confidence = (confidence - marketPenalty).clamp(0.0, 1.0).toDouble();
 
     final proximity = CulinaryProximity(
       confidence: confidence,
@@ -598,6 +616,7 @@ class TheMealDbRankingService {
 
     return TheMealDbRankedRecipe(
       recipe: recipe,
+      availableMarketIngredients: available,
       matchedIngredients: List.unmodifiable(best.matched),
       extraIngredients: List.unmodifiable(best.extras),
       exactMatches: best.exact,
@@ -780,11 +799,27 @@ class TheMealDbRankingService {
   }
 }
 
+Future<Map<String, double>> _marketCosts(List<String> pantryNames) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final normalize = IngredientNormalizerService.instance.normalizeText;
+  final stock = pantryNames.map(normalize).map((n) => ' $n ').toSet();
+  final rules = jsonDecode(await rootBundle.loadString('assets/mercado_br.json')) as List;
+  final costs = <String, double>{};
+  for (final rule in rules) {
+    final aliases = (rule['nomes'] as List).cast<String>().map(normalize).toList();
+    final available = aliases.any((alias) => stock.any((n) => n.contains(' $alias ')));
+    for (final alias in aliases) {
+      costs[alias] = available ? 0.0 : (rule['alternativa'] == null ? 0.10 : 0.025);
+    }
+  }
+  return costs;
+}
+
 List<TheMealDbRankedRecipe> _rankInBackground(
-  (List<Recipe>, List<_PantrySelection>) input,
+  (List<Recipe>, List<_PantrySelection>, Map<String, double>) input,
 ) {
-  final (recipes, selection) = input;
-  return TheMealDbRankingService.instance._rank(recipes, selection);
+  final (recipes, selection, market) = input;
+  return TheMealDbRankingService.instance._rank(recipes, selection, market);
 }
 
 class _ProductSelectionInput {

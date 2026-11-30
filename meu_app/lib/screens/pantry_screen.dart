@@ -718,6 +718,10 @@ extension _PantryScreen on _ChefimShellState {
         });
       }
 
+      await NotificationScheduler.instance.syncPantry(userId: currentUserId);
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -803,6 +807,10 @@ extension _PantryScreen on _ChefimShellState {
       refresh(() {
         products.removeWhere((savedProduct) => savedProduct.id == product.id);
       });
+
+      await NotificationScheduler.instance.syncPantry(userId: currentUserId);
+
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Produto removido da despensa.')),

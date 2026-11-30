@@ -2,8 +2,22 @@ function normalized(unit) {
     return String(unit ?? "").trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/\.$/u, "");
 }
 
+const preparationDescriptors = new Map([
+    ["sliced", "em fatias"],
+    ["chopped", "picado"],
+    ["diced", "em cubos"],
+    ["minced", "bem picado"],
+    ["grated", "ralado"],
+]);
+
+export function culinaryPreparationDescriptor(unit) {
+    return preparationDescriptors.get(normalized(unit)) ?? null;
+}
+
 export function canonicalCulinaryUnit(unit) {
     const name = normalized(unit);
+    // "1 sliced" indica uma unidade fatiada; "1 slice" é uma fatia.
+    if (preparationDescriptors.has(name)) return "unidade";
     if (/^(?:cup|cups|xicaras?)$/.test(name)) return "xícara";
     if (/^(?:tbsp|tbs|tbsps|tablespoons?|colher(?:es)? de sopa)$/.test(name)) return "colher de sopa";
     if (/^(?:tsp|tsps|teaspoons?|colher(?:es)? de cha)$/.test(name)) return "colher de chá";

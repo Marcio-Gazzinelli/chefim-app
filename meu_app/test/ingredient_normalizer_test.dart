@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_print
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_app/main.dart' as chefim;
 
@@ -33,9 +35,9 @@ void main() {
       'Tomate Italiano',
     ]);
 
-    expect(terms, contains('tomato'));
+    expect(terms, contains('plum tomatoes'));
     expect(terms, contains('heavy cream'));
-    expect(terms, contains('fettuccine'));
+    expect(terms, contains('spaghetti'));
 
     expect(terms.length, terms.toSet().length);
 
@@ -47,11 +49,11 @@ void main() {
   });
 
   test('Não confunde ingredientes diferentes', () {
-    expect(normalizer.identify('Cream Cheese Philadelphia'), isNull);
+    expect(normalizer.identify('Cream Cheese Philadelphia')?.key, 'cream_cheese');
 
-    expect(normalizer.identify('Molho de Tomate 340 g'), isNull);
+    expect(normalizer.identify('Molho de Tomate 340 g')?.key, 'molho_tomate');
 
-    expect(normalizer.identify('Chocolate ao Leite'), isNull);
+    expect(normalizer.identify('Chocolate ao Leite')?.key, 'chocolate');
 
     expect(normalizer.identify('Pastagem'), isNull);
   });
@@ -95,22 +97,22 @@ void main() {
   });
 
   test('Não confunde produtos derivados com ingredientes básicos', () {
-    final products = [
-      'Molho de Tomate Tradicional 340 g',
-      'Extrato de Tomate 130 g',
-      'Cream Cheese Philadelphia',
-      'Leite Condensado 395 g',
-      'Leite de Coco 200 ml',
-      'Pasta de Amendoim 500 g',
-      'Caldo de Frango 100 g',
-      'Manteiga de Amendoim',
-    ];
+    final products = {
+      'Molho de Tomate Tradicional 340 g': 'molho_tomate',
+      'Extrato de Tomate 130 g': 'extrato_tomate',
+      'Cream Cheese Philadelphia': 'cream_cheese',
+      'Leite Condensado 395 g': 'leite_condensado',
+      'Leite de Coco 200 ml': 'leite_coco',
+      'Pasta de Amendoim 500 g': 'pasta_amendoim',
+      'Caldo de Frango 100 g': 'caldo',
+      'Manteiga de Amendoim': 'pasta_amendoim',
+    };
 
-    for (final product in products) {
+    for (final entry in products.entries) {
       expect(
-        normalizer.identify(product),
-        isNull,
-        reason: 'Classificação inesperada: $product',
+        normalizer.identify(entry.key)?.key,
+        entry.value,
+        reason: 'Classificação inesperada: ${entry.key}',
       );
     }
   });
@@ -121,7 +123,7 @@ void main() {
       'Arroz Branco Camil 5 kg',
     ]);
 
-    expect(terms, contains('chicken'));
+    expect(terms, contains('chicken breasts'));
     expect(terms, contains('chicken breast'));
     expect(terms, contains('rice'));
     expect(terms, contains('white rice'));

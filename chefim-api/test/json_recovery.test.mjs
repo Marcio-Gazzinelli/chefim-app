@@ -44,8 +44,8 @@ test("uma resposta com vírgula ausente e marcador não listado é entregue com 
         assert.match(body.receita.preparo.join(" "), /Adicione Caldo de Legumes/);
         assert.doesNotMatch(body.receita.preparo.join(" "), /\{\{/);
         assert.ok(!body.receita.ingredientes.some(item => item.nome === "Caldo de Legumes"));
-        assert.match(body.receita.observacoes.join(" "), /formatação da resposta foi corrigida/);
-        assert.match(body.receita.observacoes.join(" "), /Confira a quantidade de Caldo de Legumes/);
+        assert.doesNotMatch(body.receita.observacoes.join(" "), /formatação da resposta foi corrigida/);
+        assert.doesNotMatch(body.receita.observacoes.join(" "), /Confira a quantidade de Caldo de Legumes/);
         assert.deepEqual(logs.find(entry => entry[0] === "Receita de referência:")[1], { id: "12345", nome: "Legumes de referência" });
     } finally { globalThis.fetch = originalFetch; console.log = originalLog; }
 });

@@ -4,10 +4,11 @@ extension _RecipesScreen on _ChefimShellState {
   Widget recipes() {
     return _RecipeIngredientsScreen(
       products: products,
+      userId: currentUserId,
       loading: productsLoading,
       error: productsError,
       onRetry: loadProducts,
-      onSearch: () => open(const ScaledRecipesPage()),
+      onSearch: () => open(ScaledRecipesPage(userId: currentUserId)),
     );
   }
 }
@@ -38,6 +39,7 @@ enum _RecipeExpiryGroup {
 class _RecipeIngredientsScreen extends StatefulWidget {
   const _RecipeIngredientsScreen({
     required this.products,
+    required this.userId,
     required this.loading,
     required this.error,
     required this.onRetry,
@@ -45,6 +47,7 @@ class _RecipeIngredientsScreen extends StatefulWidget {
   });
 
   final List<Product> products;
+  final int? userId;
   final bool loading;
   final String? error;
   final VoidCallback onRetry;
@@ -166,7 +169,8 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) =>
-              RecipeLoadingScreen(products: selected, servings: servings),
+              RecipeLoadingScreen(products: selected, servings: servings,
+                pantryProducts: widget.products, userId: widget.userId),
         ),
       );
     } finally {

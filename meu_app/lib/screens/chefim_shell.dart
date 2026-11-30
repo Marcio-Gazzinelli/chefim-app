@@ -1,3 +1,4 @@
+
 part of '../main.dart';
 
 enum PantryFilter { all, expiring, expired }
@@ -19,7 +20,10 @@ class _ChefimShellState extends State<ChefimShell> {
 
   PantryFilter pantryFilter = PantryFilter.all;
   int expiryWarningDays = 3;
-  final TextEditingController pantrySearchController = TextEditingController();
+
+  final TextEditingController pantrySearchController =
+      TextEditingController();
+
   String pantrySearchQuery = '';
 
   bool sessionLoading = true;
@@ -29,12 +33,20 @@ class _ChefimShellState extends State<ChefimShell> {
   @override
   void initState() {
     super.initState();
+
+    NotificationDestinationController.instance.destination
+        .addListener(_handleNotificationDestination);
+
     _initializeApp();
   }
 
   @override
   void dispose() {
+    NotificationDestinationController.instance.destination
+        .removeListener(_handleNotificationDestination);
+
     pantrySearchController.dispose();
+
     super.dispose();
   }
 
@@ -70,21 +82,45 @@ class _ChefimShellState extends State<ChefimShell> {
 
   Future<void> _initializeApp() async {
     try {
-      final savedUserId = await PreferencesService.instance.getCurrentUserId();
+      final savedUserId = await PreferencesService.instance
+          .getCurrentUserId();
 
-      final savedUser = savedUserId == null
+      var savedUser = savedUserId == null
           ? null
-          : await DatabaseService.instance.getUserById(savedUserId);
+          : await DatabaseService.instance
+              .getUserById(savedUserId);
 
       if (savedUserId != null && savedUser == null) {
-        await PreferencesService.instance.clearCurrentUserId();
+        await PreferencesService.instance
+            .clearCurrentUserId();
       }
 
-      final savedProducts = await DatabaseService.instance.getProducts(
+      // Verifica os documentos nas sessões restauradas.
+      if (savedUser != null) {
+        if (!mounted) return;
+
+        final accepted = await requestTermsAcceptance(
+          context,
+          savedUser.email,
+        );
+
+        if (!mounted) return;
+
+        if (!accepted) {
+          await PreferencesService.instance
+              .clearCurrentUserId();
+
+          savedUser = null;
+        }
+      }
+
+      final savedProducts =
+          await DatabaseService.instance.getProducts(
         userId: savedUser?.id,
       );
 
-      final savedExpiryWarningDays = await _readExpiryWarningDays();
+      final savedExpiryWarningDays =
+          await _readExpiryWarningDays();
 
       if (!mounted) return;
 
@@ -92,6 +128,7 @@ class _ChefimShellState extends State<ChefimShell> {
         currentUserId = savedUser?.id;
         name = savedUser?.name;
         email = savedUser?.email;
+
         expiryWarningDays = savedExpiryWarningDays;
 
         products
@@ -102,19 +139,43 @@ class _ChefimShellState extends State<ChefimShell> {
         productsLoading = false;
         productsError = null;
       });
+
+      _handleNotificationDestination();
+
+      await NotificationScheduler.instance.syncAll(
+        userId: savedUser?.id,
+      );
     } catch (_) {
+      try {
+        await PreferencesService.instance
+            .clearCurrentUserId();
+      } catch (_) {
+        // Não restaura a conta se houver falha na validação.
+      }
+
       if (!mounted) return;
 
       setState(() {
+        currentUserId = null;
+        name = null;
+        email = null;
+
+        products.clear();
+
         sessionLoading = false;
         productsLoading = false;
-        productsError = 'Não foi possível carregar os dados do aplicativo.';
+
+        productsError =
+            'Não foi possível carregar os dados do aplicativo.';
       });
+
+      _handleNotificationDestination();
     }
   }
 
   Future<void> _reloadExpiryWarningDays() async {
-    final savedExpiryWarningDays = await _readExpiryWarningDays();
+    final savedExpiryWarningDays =
+        await _readExpiryWarningDays();
 
     if (!mounted) return;
 
@@ -132,7 +193,8 @@ class _ChefimShellState extends State<ChefimShell> {
     }
 
     try {
-      final savedProducts = await DatabaseService.instance.getProducts(
+      final savedProducts =
+          await DatabaseService.instance.getProducts(
         userId: currentUserId,
       );
 
@@ -145,12 +207,18 @@ class _ChefimShellState extends State<ChefimShell> {
 
         productsLoading = false;
       });
+
+      await NotificationScheduler.instance.syncPantry(
+        userId: currentUserId,
+      );
     } catch (_) {
       if (!mounted) return;
 
       setState(() {
         productsLoading = false;
-        productsError = 'Não foi possível carregar a despensa.';
+
+        productsError =
+            'Não foi possível carregar a despensa.';
       });
     }
   }
@@ -159,10 +227,26 @@ class _ChefimShellState extends State<ChefimShell> {
     final userId = user.id;
 
     if (userId == null) {
-      throw StateError('A conta precisa ter um identificador.');
+      throw StateError(
+        'A conta precisa ter um identificador.',
+      );
     }
 
-    await PreferencesService.instance.setCurrentUserId(userId);
+    // Impede iniciar uma sessão sem os dois documentos.
+    final accepted = await TermsService.instance
+        .hasAccepted(user.email);
+
+    if (!accepted) {
+      throw StateError(
+        'É necessário confirmar os Termos de Uso '
+        'e a Política de Privacidade.',
+      );
+    }
+
+    if (!mounted) return;
+
+    await PreferencesService.instance
+        .setCurrentUserId(userId);
 
     if (!mounted) return;
 
@@ -172,15 +256,21 @@ class _ChefimShellState extends State<ChefimShell> {
       currentUserId = userId;
       name = user.name;
       email = user.email;
+
       pantryFilter = PantryFilter.all;
       tab = 0;
     });
 
     await loadProducts();
+
+    await NotificationScheduler.instance.syncAll(
+      userId: currentUserId,
+    );
   }
 
   Future<void> endUserSession() async {
-    await PreferencesService.instance.clearCurrentUserId();
+    await PreferencesService.instance
+        .clearCurrentUserId();
 
     if (!mounted) return;
 
@@ -190,24 +280,39 @@ class _ChefimShellState extends State<ChefimShell> {
       currentUserId = null;
       name = null;
       email = null;
+
       pantryFilter = PantryFilter.all;
       tab = 0;
     });
 
     await loadProducts();
+
+    await NotificationScheduler.instance.syncAll(
+      userId: currentUserId,
+    );
   }
 
   Future<void> deleteCurrentAccount() async {
     final userId = currentUserId;
+    final userEmail = email;
 
     if (userId == null) {
-      throw StateError('Nenhuma conta está conectada.');
+      throw StateError(
+        'Nenhuma conta está conectada.',
+      );
+    }
+
+    // Remove o aceite vinculado à conta excluída.
+    if (userEmail != null) {
+      await TermsService.instance
+          .clearAcceptance(userEmail);
     }
 
     await DatabaseService.instance.deleteUser(userId);
 
     try {
-      await PreferencesService.instance.clearCurrentUserId();
+      await PreferencesService.instance
+          .clearCurrentUserId();
     } catch (error) {
       debugPrint(
         'Não foi possível limpar imediatamente '
@@ -223,11 +328,69 @@ class _ChefimShellState extends State<ChefimShell> {
       currentUserId = null;
       name = null;
       email = null;
+
       pantryFilter = PantryFilter.all;
       tab = 0;
     });
 
     await loadProducts();
+
+    await NotificationScheduler.instance.syncAll(
+      userId: currentUserId,
+    );
+  }
+
+  void _handleNotificationDestination() {
+    if (!mounted || sessionLoading) {
+      return;
+    }
+
+    final destination =
+        NotificationDestinationController.instance
+            .consume();
+
+    if (destination == null) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || sessionLoading) {
+        return;
+      }
+
+      Navigator.of(context).popUntil(
+        (route) => route.isFirst,
+      );
+
+      switch (destination) {
+        case 'pantry:expiring':
+          openPantry(PantryFilter.expiring);
+          break;
+
+        case 'pantry:expired':
+          openPantry(PantryFilter.expired);
+          break;
+
+        case 'pantry:all':
+          openPantry();
+          break;
+
+        case 'recipes':
+          select(2);
+          break;
+
+        case 'shopping':
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ShoppingListPage(
+                userId: currentUserId,
+              ),
+            ),
+          );
+          break;
+      }
+    });
   }
 
   void select(int next) {
@@ -244,7 +407,9 @@ class _ChefimShellState extends State<ChefimShell> {
     });
   }
 
-  void openPantry([PantryFilter filter = PantryFilter.all]) {
+  void openPantry([
+    PantryFilter filter = PantryFilter.all,
+  ]) {
     _resetPantrySearch();
 
     setState(() {
@@ -262,7 +427,11 @@ class _ChefimShellState extends State<ChefimShell> {
   Future<void> scanProduct() async {
     final changed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => ScannerPage(userId: currentUserId)),
+      MaterialPageRoute(
+        builder: (_) => ScannerPage(
+          userId: currentUserId,
+        ),
+      ),
     );
 
     if (changed == true) {
@@ -271,7 +440,10 @@ class _ChefimShellState extends State<ChefimShell> {
   }
 
   Future<void> open(Widget page) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
 
     if (!mounted) return;
 
@@ -284,7 +456,12 @@ class _ChefimShellState extends State<ChefimShell> {
       return const _ChefimSplashFinished();
     }
 
-    final pages = [home(), pantry(), recipes(), profile()];
+    final pages = [
+      home(),
+      pantry(),
+      recipes(),
+      profile(),
+    ];
 
     return Scaffold(
       backgroundColor: canvas,
@@ -295,13 +472,23 @@ class _ChefimShellState extends State<ChefimShell> {
           height: 72,
           decoration: BoxDecoration(
             color: surface,
-            border: Border(top: BorderSide(color: line)),
+            border: Border(
+              top: BorderSide(color: line),
+            ),
           ),
           child: Row(
             children: [
               nav(0, 'Início', Icons.home_outlined),
-              nav(1, 'Despensa', Icons.inventory_2_outlined),
-              nav(2, 'Receitas', Icons.soup_kitchen_outlined),
+              nav(
+                1,
+                'Despensa',
+                Icons.inventory_2_outlined,
+              ),
+              nav(
+                2,
+                'Receitas',
+                Icons.soup_kitchen_outlined,
+              ),
               nav(3, 'Perfil', Icons.person_outline),
             ],
           ),
@@ -310,14 +497,23 @@ class _ChefimShellState extends State<ChefimShell> {
     );
   }
 
-  Widget nav(int index, String title, IconData icon) {
+  Widget nav(
+    int index,
+    String title,
+    IconData icon,
+  ) {
     return Expanded(
       child: InkWell(
         onTap: () => select(index),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment:
+              MainAxisAlignment.center,
           children: [
-            Icon(icon, color: index == tab ? green : muted, size: 25),
+            Icon(
+              icon,
+              color: index == tab ? green : muted,
+              size: 25,
+            ),
             const SizedBox(height: 4),
             Text(
               title,
@@ -335,11 +531,22 @@ class _ChefimShellState extends State<ChefimShell> {
 
   Widget section(String title, String detail) {
     return Padding(
-      padding: const EdgeInsets.only(top: 22, bottom: 12),
+      padding: const EdgeInsets.only(
+        top: 22,
+        bottom: 12,
+      ),
       child: Row(
         children: [
-          Expanded(child: Text(title, style: type(15, bold: true))),
-          Text(detail, style: type(11, color: muted)),
+          Expanded(
+            child: Text(
+              title,
+              style: type(15, bold: true),
+            ),
+          ),
+          Text(
+            detail,
+            style: type(11, color: muted),
+          ),
         ],
       ),
     );

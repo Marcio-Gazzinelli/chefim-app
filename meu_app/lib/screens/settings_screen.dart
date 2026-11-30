@@ -2,14 +2,15 @@ part of '../main.dart';
 
 extension _SettingsScreen on _ChefimShellState {
   Widget settingsPage(bool notifications) {
-    return _SettingsPage(notifications: notifications);
+    return _SettingsPage(notifications: notifications, userId: currentUserId);
   }
 }
 
 class _SettingsPage extends StatefulWidget {
-  const _SettingsPage({required this.notifications});
+  const _SettingsPage({required this.notifications, required this.userId});
 
   final bool notifications;
+  final int? userId;
 
   @override
   State<_SettingsPage> createState() {
@@ -23,10 +24,9 @@ class _SettingsPageState extends State<_SettingsPage> {
   bool _loading = true;
 
   bool _dataSaver = false;
-  bool _personalizedSuggestions = false;
 
-  bool _expiryNotifications = true;
-  bool _recipeNotifications = true;
+  bool _expiryNotifications = false;
+  bool _recipeNotifications = false;
   bool _shoppingNotifications = false;
   int _expiryWarningDays = 3;
 
@@ -38,9 +38,6 @@ class _SettingsPageState extends State<_SettingsPage> {
 
   Future<void> _loadPreferences() async {
     final dataSaver = await _preferences.getDataSaver();
-
-    final personalizedSuggestions = await _preferences
-        .getPersonalizedSuggestions();
 
     final expiryNotifications = await _preferences.getExpiryNotifications();
 
@@ -56,16 +53,10 @@ class _SettingsPageState extends State<_SettingsPage> {
 
     setState(() {
       _dataSaver = dataSaver;
-      _personalizedSuggestions = personalizedSuggestions;
-
       _expiryNotifications = expiryNotifications;
-
       _recipeNotifications = recipeNotifications;
-
       _shoppingNotifications = shoppingNotifications;
-
       _expiryWarningDays = expiryWarningDays;
-
       _loading = false;
     });
   }
@@ -88,36 +79,49 @@ class _SettingsPageState extends State<_SettingsPage> {
     await _preferences.setDataSaver(value);
   }
 
-  Future<void> _changePersonalizedSuggestions(bool value) async {
-    setState(() {
-      _personalizedSuggestions = value;
-    });
-
-    await _preferences.setPersonalizedSuggestions(value);
-  }
-
   Future<void> _changeExpiryNotifications(bool value) async {
+    if (value && !await _requestNotificationPermission()) {
+      return;
+    }
+
+    if (!mounted) return;
+
     setState(() {
       _expiryNotifications = value;
     });
 
     await _preferences.setExpiryNotifications(value);
+    await NotificationScheduler.instance.syncExpiry(userId: widget.userId);
   }
 
   Future<void> _changeRecipeNotifications(bool value) async {
+    if (value && !await _requestNotificationPermission()) {
+      return;
+    }
+
+    if (!mounted) return;
+
     setState(() {
       _recipeNotifications = value;
     });
 
     await _preferences.setRecipeNotifications(value);
+    await NotificationScheduler.instance.syncRecipes(userId: widget.userId);
   }
 
   Future<void> _changeShoppingNotifications(bool value) async {
+    if (value && !await _requestNotificationPermission()) {
+      return;
+    }
+
+    if (!mounted) return;
+
     setState(() {
       _shoppingNotifications = value;
     });
 
     await _preferences.setShoppingNotifications(value);
+    await NotificationScheduler.instance.syncShopping(userId: widget.userId);
   }
 
   Future<void> _changeExpiryWarningDays(int value) async {
@@ -126,6 +130,27 @@ class _SettingsPageState extends State<_SettingsPage> {
     });
 
     await _preferences.setExpiryWarningDays(value);
+    await NotificationScheduler.instance.syncExpiry(userId: widget.userId);
+  }
+
+  Future<bool> _requestNotificationPermission() async {
+    final granted = await NotificationService.instance.requestPermission();
+
+    if (granted) {
+      return true;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Permita as notificações do Chefim nas configurações do celular.',
+          ),
+        ),
+      );
+    }
+
+    return false;
   }
 
   Widget _settingSwitch({
@@ -162,14 +187,6 @@ class _SettingsPageState extends State<_SettingsPage> {
         value: _dataSaver,
         onChanged: _changeDataSaver,
       ),
-      _settingSwitch(
-        title: 'Sugestões personalizadas',
-        subtitleText:
-            'Usa os produtos da despensa para '
-            'sugerir receitas mais adequadas.',
-        value: _personalizedSuggestions,
-        onChanged: _changePersonalizedSuggestions,
-      ),
     ];
   }
 
@@ -184,8 +201,7 @@ class _SettingsPageState extends State<_SettingsPage> {
         enabled: _expiryNotifications,
         title: Text('Avisar com antecedência', style: type(12)),
         subtitle: Text(
-          'Escolha quantos dias antes '
-          'do vencimento.',
+          'Escolha quantos dias antes do vencimento.',
           style: type(11, color: muted),
         ),
         trailing: DropdownButton<int>(
@@ -213,12 +229,17 @@ class _SettingsPageState extends State<_SettingsPage> {
         ),
       ),
       _settingSwitch(
-        title: 'Novas receitas disponíveis',
+        title: 'Lembretes de receitas',
+        subtitleText:
+            'Sugere aproveitar os produtos da despensa, sem gerar receitas '
+            'automaticamente.',
         value: _recipeNotifications,
         onChanged: _changeRecipeNotifications,
       ),
       _settingSwitch(
         title: 'Lembretes da lista de compras',
+        subtitleText:
+            'Avisa quando ainda existem itens pendentes na sua lista.',
         value: _shoppingNotifications,
         onChanged: _changeShoppingNotifications,
       ),
@@ -233,10 +254,8 @@ class _SettingsPageState extends State<_SettingsPage> {
         return [
           subtitle(
             widget.notifications
-                ? 'Escolha os alertas que '
-                      'quer receber.'
-                : 'Personalize sua experiência '
-                      'no Chefim.',
+                ? 'Escolha os alertas que quer receber.'
+                : 'Personalize sua experiência no Chefim.',
           ),
           if (_loading)
             Padding(

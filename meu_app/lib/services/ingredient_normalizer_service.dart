@@ -1852,8 +1852,9 @@ class IngredientNormalizerService {
     final found = <String, NormalizedIngredient>{};
     for (final name in productNames) {
       final ingredient = identify(name);
-      if (ingredient != null)
+      if (ingredient != null) {
         found.putIfAbsent(ingredient.key, () => ingredient);
+      }
     }
     return found.values.toList(growable: false);
   }

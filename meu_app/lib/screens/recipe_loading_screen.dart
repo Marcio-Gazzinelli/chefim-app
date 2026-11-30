@@ -4,10 +4,14 @@ class RecipeLoadingScreen extends StatefulWidget {
   const RecipeLoadingScreen({
     super.key,
     required this.products,
+    required this.pantryProducts,
+    required this.userId,
     required this.servings,
   });
 
   final List<Product> products;
+  final List<Product> pantryProducts;
+  final int? userId;
   final int servings;
 
   @override
@@ -20,20 +24,21 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
   String? _error;
   bool _canRetry = false;
   bool _generating = false;
-
   bool get _isActive => mounted && ModalRoute.of(context)?.isCurrent == true;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_isActive) _generate();
-    });
-  }
 
-  String _joinNotice(String? current, String next) {
-    if (current == null || current.trim().isEmpty) return next;
-    return '$current $next';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        _generate();
+      }
+    });
   }
 
   Future<void> _generate() async {
@@ -63,6 +68,7 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
           _error = 'Nenhum ingrediente selecionado pôde ser usado. '
               'Volte e escolha outros produtos da despensa.';
         });
+
         return;
       }
 
@@ -96,13 +102,9 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
 
       late final AiGeneratedRecipe recipe;
       if (trustedReference == null) {
+        debugPrint('Chefim: geração direta; nenhuma referência atingiu a confiança necessária.');
         setState(() {
           _stage = 'Criando uma receita adequada aos ingredientes';
-          _notice = _joinNotice(
-            _notice,
-            'A receita foi criada diretamente porque nenhuma referência '
-            'culinária atingiu o nível de confiança necessário.',
-          );
         });
         recipe = await AiRecipeService.instance.generateDirectRecipe(
           products: recognized,
@@ -120,13 +122,21 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
         );
       }
 
-      if (!_isActive) return;
+      if (!mounted) {
+        return;
+      }
+
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
 
       Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute<void>(
           builder: (_) => RecipeResultScreen(
             recipe: recipe,
             notice: _notice,
+            userId: widget.userId,
+            pantryProducts: widget.pantryProducts,
           ),
         ),
       );
@@ -139,11 +149,22 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       Future<void>.delayed(error.retryAfter, () {
         if (mounted) setState(() => _canRetry = true);
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
       debugPrint('Chefim: erro ao gerar receita: $error');
-      if (!_isActive) return;
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) {
+        return;
+      }
+
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+
       setState(() {
-        _error = 'Não foi possível gerar sua receita. Tente novamente.';
+        _error =
+            'Não foi possível gerar sua receita. '
+            'Tente novamente.';
         _canRetry = true;
       });
     } finally {
@@ -153,48 +174,71 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final backgroundColor = theme.scaffoldBackgroundColor;
     final error = _error;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Gerar receita')),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (error == null) ...[
-                  const Icon(Icons.soup_kitchen_outlined, size: 52),
-                  const SizedBox(height: 24),
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 24),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _stage,
-                      style: Theme.of(context).textTheme.titleLarge,
-                      textAlign: TextAlign.center,
+      backgroundColor: backgroundColor,
+      appBar: AppBar(
+        title: const Text('Gerar receita'),
+        backgroundColor: backgroundColor,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: ColoredBox(
+        color: backgroundColor,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (error == null) ...[
+                    ColoredBox(
+                      color: backgroundColor,
+                      child: Image.asset(
+                        'assets/animations/chefim_loading.webp',
+                        width: 320,
+                        height: 320,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.high,
+                        semanticLabel: 'Chefim preparando sua receita',
+                      ),
                     ),
-                  ),
-                ] else ...[
-                  Text(error, textAlign: TextAlign.center),
-                  if (_canRetry) ...[
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: _generating ? null : _generate,
-                      child: const Text('Tentar novamente'),
+                    const SizedBox(height: 24),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _stage,
+                        style: theme.textTheme.titleLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ] else ...[
+                    Text(error, textAlign: TextAlign.center),
+                    if (_canRetry) ...[
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _generating ? null : _generate,
+                        child: const Text('Tentar novamente'),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('Voltar aos ingredientes'),
                     ),
                   ],
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Voltar aos ingredientes'),
-                  ),
+                  if (_notice case final notice?) ...[
+                    const SizedBox(height: 12),
+                    Text(notice, textAlign: TextAlign.center),
+                  ],
                 ],
-                if (_notice case final notice?) ...[
-                  const SizedBox(height: 12),
-                  Text(notice, textAlign: TextAlign.center),
-                ],
-              ],
+              ),
             ),
           ),
         ),

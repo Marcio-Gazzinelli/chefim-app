@@ -1,5 +1,5 @@
 import { ingredientMarkers, resolveIngredientIndex } from "./recipe_references.js";
-import { canonicalCulinaryUnit } from "./recipe_units.js";
+import { canonicalCulinaryUnit, culinaryPreparationDescriptor } from "./recipe_units.js";
 
 // Equivalências exatas de nomes culinários comuns da TheMealDB. A IA realiza
 // a tradução geral; esta camada corrige termos residuais sem trocar alimentos.
@@ -55,7 +55,16 @@ function translateText(text) {
 
 export function localizeRecipeIngredients(recipe) {
     const original = recipe.ingredientes;
-    const localized = original.map(item => ({ ...item, nome: translateName(item.nome), unidade: canonicalCulinaryUnit(item.unidade) }));
+    const localized = original.map(item => {
+        const nome = translateName(item.nome);
+        const descriptor = culinaryPreparationDescriptor(item.unidade);
+        if (descriptor) {
+            const note = `Use ${nome} ${descriptor} no preparo.`;
+            if (!recipe.observacoes.includes(note)) recipe.observacoes.push(note);
+            console.warn("Chefim: descritor de corte recebido como unidade", { unidade: item.unidade });
+        }
+        return { ...item, nome, unidade: canonicalCulinaryUnit(item.unidade) };
+    });
     recipe.preparo = recipe.preparo.map(step => {
         let result = "", cursor = 0;
         for (const match of step.matchAll(ingredientMarkers())) {

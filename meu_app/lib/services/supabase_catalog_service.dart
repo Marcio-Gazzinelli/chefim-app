@@ -27,6 +27,7 @@ class SupabaseCatalogService {
 
   static const String _supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
 
   static bool _initialized = false;

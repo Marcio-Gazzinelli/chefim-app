@@ -54,6 +54,7 @@ Se houver excesso residual, o backend ajustará proporcionalmente as quantidades
 ## Técnica, medidas e segurança
 - Variedades de fermento químico e biológico não são substitutos; chocolate sólido, cacau, chocolate em pó, farinhas e diferentes formas de leite também exigem adaptação real de fórmula e técnica. Não invente equivalência de estoque.
 - Sólidos: g ou kg; líquidos: ml ou L; alimentos inteiros: unidade; pós: massa ou colher/xícara, nunca unidade ou embalagem. Use medidas numéricas para ingredientes principais. Quantidade e unidade são campos separados; use frações simples, sem abreviações estrangeiras. Evite frações impraticáveis.
+- Use fatia/fatias para contar fatias (slice/slices). Sliced, chopped, diced, minced e grated são indicações de corte ou preparo, não unidades de medida. Quando a referência diz "1 sliced", use quantidade "1", unidade "unidade" e indique o corte em fatias no preparo. Use somente unidades em português.
 - Preserve a técnica central sempre que possível e não introduza forno, cobertura ou utensílio sem necessidade. Se a adaptação exigir uma técnica diferente, escolha uma técnica coerente e explique a mudança nas observações. Não invente ingredientes na preparação. Use água suficiente para imersão no preparo, sem incluí-la na lista a menos que seja incorporada à fórmula.
 - Garanta manipulação e cozimento seguro de alimentos perecíveis. Não use quantidades excessivas de sal ou temperos concentrados. Sal e pimenta de finalização podem ser a gosto; salmoura exige medida e finalidade explícitas.
 </restricoes>
@@ -93,6 +94,7 @@ Retorne somente JSON válido, sem Markdown, sem cercas de código e sem explica�
   "tipo_prato": "principal",
   "porcoes": ${baseServings},
   "porcoes_por_leva": 4,
+  "calorias_totais_estimadas": 900,
   "ingredientes": [
     {"nome":"Ingrediente principal", "quantidade":"200", "unidade":"g", "origem":"selecionado", "funcao":"estrutural", "papel_culinario":"principal", "estado":"cru"},
     {"nome":"Aromático adequado ao prato", "quantidade":"20", "unidade":"g", "origem":"adicional", "funcao":"estrutural", "papel_culinario":"tempero", "estado":"fresco"},
@@ -105,6 +107,8 @@ Retorne somente JSON válido, sem Markdown, sem cercas de código e sem explica�
 - tipo_prato: principal, acompanhamento, entrada, sobremesa, sopa, bebida, panificacao ou outro.
 - papel_culinario: base_hidratavel, principal, complemento, tempero ou outro. estado: seco, cru, fresco, cozido, pronto ou desconhecido.
 - origem: selecionado ou adicional. funcao: estrutural, processo ou ajuste. Inclua por_leva somente para processo.
+- Estime as calorias totais (kcal inteiras) dos ingredientes nas quantidades da receita-base.
+- Em observacoes, inclua orientações culinárias úteis: tipos de ingredientes, substituições adequadas, dicas de preparo e escalonamento. Não inclua diagnósticos sobre a geração, falhas de JSON, divergências entre lista e preparo ou validações internas.
 - O exemplo ilustra a estrutura e as origens, não uma fórmula culinária. Use nomes, medidas e passos reais adequados ao prato. Quantidade e unidade são strings; observacoes e preparo são listas de strings, com pelo menos 3 elementos em preparo. Não adicione outros campos.
 </formato_saida>`;
 }

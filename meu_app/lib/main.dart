@@ -1,7 +1,10 @@
 import 'package:bcrypt/bcrypt.dart';
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show compute, TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -11,7 +14,10 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:http/http.dart' as http;
+
 import 'dart:convert';
 
 part 'core/app_theme.dart';
@@ -20,6 +26,7 @@ part 'models/app_user.dart';
 part 'models/catalog_product.dart';
 part 'models/product.dart';
 part 'models/recipe.dart';
+part 'models/saved_recipe.dart';
 
 part 'widgets/common_widgets.dart';
 
@@ -41,34 +48,39 @@ part 'screens/splash_screen.dart';
 part 'screens/terms_screen.dart';
 part 'screens/recipe_loading_screen.dart';
 part 'screens/recipe_result_screen.dart';
+part 'screens/terms_acceptance_screen.dart';
 
 part 'services/barcode_parser_service.dart';
 part 'services/cosmos_catalog_service.dart';
 part 'services/database_service.dart';
 part 'services/label_ocr_service.dart';
+part 'services/notification_scheduler.dart';
+part 'services/notification_service.dart';
 part 'services/password_service.dart';
 part 'services/preferences_service.dart';
 part 'services/product_catalog_service.dart';
+part 'services/recipe_ingredient_availability_service.dart';
 part 'services/recipe_suggestion_service.dart';
 part 'services/supabase_catalog_service.dart';
 part 'services/themealdb_service.dart';
 part 'services/themealdb_ranking_service.dart';
 part 'services/ingredient_normalizer_service.dart';
 part 'services/ai_recipe_service.dart';
-
+part 'services/terms_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  await Supabase.initialize(
-    url: const String.fromEnvironment('SUPABASE_URL'),
-    publishableKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
-  );
 
   _configureOpenFoodFacts();
 
   await SupabaseCatalogService.initialize();
   await _restorePreferences();
+
+  try {
+    await NotificationService.instance.initialize();
+  } catch (error) {
+    debugPrint('Chefim: não foi possível iniciar as notificações: $error');
+  }
 
   runApp(const ChefimApp());
 }

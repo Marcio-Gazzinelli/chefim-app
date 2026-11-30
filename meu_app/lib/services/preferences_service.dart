@@ -9,8 +9,6 @@ class PreferencesService {
 
   static const String _dataSaverKey = 'data_saver';
 
-  static const String _personalizedSuggestionsKey = 'personalized_suggestions';
-
   static const String _expiryNotificationsKey = 'expiry_notifications';
 
   static const String _recipeNotificationsKey = 'recipe_notifications';
@@ -39,16 +37,8 @@ class PreferencesService {
     await _preferences.setBool(_dataSaverKey, enabled);
   }
 
-  Future<bool> getPersonalizedSuggestions() async {
-    return await _preferences.getBool(_personalizedSuggestionsKey) ?? false;
-  }
-
-  Future<void> setPersonalizedSuggestions(bool enabled) async {
-    await _preferences.setBool(_personalizedSuggestionsKey, enabled);
-  }
-
   Future<bool> getExpiryNotifications() async {
-    return await _preferences.getBool(_expiryNotificationsKey) ?? true;
+    return await _preferences.getBool(_expiryNotificationsKey) ?? false;
   }
 
   Future<void> setExpiryNotifications(bool enabled) async {
@@ -56,7 +46,7 @@ class PreferencesService {
   }
 
   Future<bool> getRecipeNotifications() async {
-    return await _preferences.getBool(_recipeNotificationsKey) ?? true;
+    return await _preferences.getBool(_recipeNotificationsKey) ?? false;
   }
 
   Future<void> setRecipeNotifications(bool enabled) async {

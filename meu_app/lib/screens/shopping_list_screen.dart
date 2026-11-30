@@ -62,6 +62,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           ..addAll(savedItems);
         _loading = false;
       });
+
+      await NotificationScheduler.instance.syncShopping(userId: widget.userId);
     } catch (_) {
       if (!mounted) return;
 
@@ -111,6 +113,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         _quantityController.text = '1';
         _unit = 'unidade';
       });
+
+      await NotificationScheduler.instance.syncShopping(userId: widget.userId);
     } catch (_) {
       if (!mounted) return;
 
@@ -147,6 +151,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         }
       });
 
+      await NotificationScheduler.instance.syncShopping(userId: widget.userId);
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Item atualizado com sucesso.')),
       );
@@ -174,6 +182,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
     try {
       await DatabaseService.instance.updateShoppingItem(updatedItem);
+      await NotificationScheduler.instance.syncShopping(userId: widget.userId);
     } catch (_) {
       if (!mounted) return;
 
@@ -201,6 +210,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       setState(() {
         _items.removeWhere((saved) => saved.id == item.id);
       });
+
+      await NotificationScheduler.instance.syncShopping(userId: widget.userId);
     } catch (_) {
       if (!mounted) return;
 
@@ -240,6 +251,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       if (!mounted) return;
 
       setState(_items.clear);
+      await NotificationScheduler.instance.syncShopping(userId: widget.userId);
     } catch (_) {
       if (!mounted) return;
 

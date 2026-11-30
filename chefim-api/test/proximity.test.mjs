@@ -127,7 +127,7 @@ test("componente ainda incompleto não bloqueia a receita inteira nem cria terce
         assert.equal(response.status, 200);
         assert.equal(calls, 2);
         const body = await response.json();
-        assert.match(body.receita.observacoes.join(" "), /Chocolate em pó.*não teve preparo detalhado/);
+        assert.doesNotMatch(body.receita.observacoes.join(" "), /Chocolate em pó.*não teve preparo detalhado/);
     } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -209,13 +209,21 @@ test("avisa sobre ingrediente ausente da lista sem rejeitar receita", () => {
     recipe.preparo[2] =
         "Junte {{3}}, acrescente canela e misture com o macarrão.";
 
-    assert.doesNotThrow(
-        () => validateRecipeCoherence(recipe, products, { mode: "direta" }),
-    );
-    assert.ok(recipe.observacoes.some(note => /menciona canela/.test(note)));
+    const logs = [];
+    const originalWarn = console.warn;
+    try {
+        console.warn = (...args) => logs.push(args.join(" "));
+        assert.doesNotThrow(
+            () => validateRecipeCoherence(recipe, products, { mode: "direta" }),
+        );
+    } finally {
+        console.warn = originalWarn;
+    }
+    assert.match(logs.join(" "), /menciona canela/);
+    assert.ok(!recipe.observacoes.some(note => /menciona canela/.test(note)));
     assert.equal(recipe.ingredientes.length, 3);
     validateRecipeCoherence(recipe, products, { mode: "direta" });
-    assert.equal(recipe.observacoes.filter(note => /menciona canela/.test(note)).length, 1);
+    assert.equal(recipe.observacoes.filter(note => /menciona canela/.test(note)).length, 0);
 });
 
 test("avisa sobre ingrediente estrutural que não aparece explicitamente no preparo", () => {
@@ -231,7 +239,7 @@ test("avisa sobre ingrediente estrutural que não aparece explicitamente no prep
     assert.doesNotThrow(
         () => validateRecipeCoherence(recipe, products, { mode: "direta" }),
     );
-    assert.ok(recipe.observacoes.some(note => /Confira como utilizar Queijo/.test(note)));
+    assert.ok(!recipe.observacoes.some(note => /Confira como utilizar Queijo/.test(note)));
 });
 
 test("reconhece alho e cebola pelos marcadores nominais e remove observações obsoletas", () => {
@@ -304,8 +312,8 @@ test("rota entrega receita com os dois avisos sem realizar outra chamada à IA",
         assert.equal(aiCalls, 1);
         const body = await response.json();
         assert.equal(body.receita.ingredientes.length, 2);
-        assert.ok(body.receita.observacoes.some(note => /Confira como utilizar Chocolate em pó/.test(note)));
-        assert.ok(body.receita.observacoes.some(note => /menciona manteiga/.test(note)));
+        assert.ok(!body.receita.observacoes.some(note => /Confira como utilizar Chocolate em pó/.test(note)));
+        assert.ok(!body.receita.observacoes.some(note => /menciona manteiga/.test(note)));
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -369,7 +377,7 @@ test("avisa sobre mudança da técnica principal da referência", () => {
             },
         }),
     );
-    assert.ok(recipe.observacoes.some(note => /alterou a técnica principal/.test(note)));
+    assert.ok(!recipe.observacoes.some(note => /alterou a técnica principal/.test(note)));
 });
 
 test("massa/forno é uma técnica de forno compatível com o backend", () => {
@@ -387,7 +395,7 @@ test("massa/forno é uma técnica de forno compatível com o backend", () => {
     assert.doesNotThrow(() => validateRecipeCoherence(withoutExplicitUse, [{ nome: "Chocolate em pó" }], {
         mode: "referencia", proximity: { method: "massa/forno" },
     }));
-    assert.ok(withoutExplicitUse.observacoes.some(note => /Confira como utilizar Chocolate em pó/.test(note)));
+    assert.ok(!withoutExplicitUse.observacoes.some(note => /Confira como utilizar Chocolate em pó/.test(note)));
 });
 
 test("aceita adaptação com técnica diferente sem nova chamada à IA", async () => {
@@ -416,7 +424,7 @@ test("aceita adaptação com técnica diferente sem nova chamada à IA", async (
         assert.equal(calls[0].modo, "referencia");
         const parsed = await response.json();
         assert.equal(parsed.modo, "referencia");
-        assert.ok(parsed.receita.observacoes.some(note => /alterou a técnica principal/.test(note)));
+        assert.ok(!parsed.receita.observacoes.some(note => /alterou a técnica principal/.test(note)));
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -450,8 +458,8 @@ test("entrega batata, tomate e cenoura mesmo com a nona etapa vazia e técnica d
         assert.equal(calls, 1);
         const body = await response.json();
         assert.equal(body.receita.preparo.length, 8);
-        assert.match(body.receita.observacoes.join(" "), /removidas etapas vazias/);
-        assert.match(body.receita.observacoes.join(" "), /forno → molho\/panela/);
+        assert.doesNotMatch(body.receita.observacoes.join(" "), /removidas etapas vazias/);
+        assert.doesNotMatch(body.receita.observacoes.join(" "), /forno → molho\/panela/);
     } finally { globalThis.fetch = originalFetch; }
 });
 

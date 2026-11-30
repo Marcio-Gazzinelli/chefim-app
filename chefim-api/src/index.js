@@ -9,6 +9,15 @@ import { harmonizeReferenceRatios, missingCharacteristicIngredients, referenceId
 
 const MODEL = "@cf/openai/gpt-oss-20b";
 
+function generationDiagnostic(message) {
+    console.warn("Chefim: diagnóstico de geração:", message);
+}
+
+// Também limpa diagnósticos persistidos em receitas-base de versões anteriores.
+function isGenerationDiagnostic(note) {
+    return /^(?:Confira como utilizar .+: a lista inclui esse ingrediente|O preparo menciona .+mas (?:a lista não contém|os ingredientes dela não estão explícitos)|Confira a quantidade de .+: o preparo menciona|A formatação da resposta foi corrigida|Foram removidas etapas vazias|A adaptação alterou a técnica principal|Ingrediente selecionado coberto pela referência ficou fora|A receita utiliza poucos dos ingredientes selecionados|Receita criada diretamente com os ingredientes selecionados, pois não foi possível adaptar|A adaptação perdeu um componente essencial|O uso de .+no componente sugerido não teve preparo detalhado)/iu.test(note);
+}
+
 function json(data, status = 200, headers = {}) {
     return Response.json(data, {
         status,
@@ -425,8 +434,7 @@ function validateRecipeCoherence(recipe, products, context = {}) {
     // Divergências textuais são avisos, não motivos para rejeitar a receita.
     // Preserve as medidas geradas: não invente quantidade de ingrediente ausente.
     function warnIngredient(message) {
-        if (!Array.isArray(recipe.observacoes)) recipe.observacoes = [];
-        if (!recipe.observacoes.includes(message)) recipe.observacoes.push(message);
+        generationDiagnostic(message);
     }
 
     for (const [index, item] of recipe.ingredientes.entries()) {
@@ -491,9 +499,8 @@ function validateRecipeCoherence(recipe, products, context = {}) {
     if (context.mode === "direta" &&
         simplePastaCombination &&
         generatedTechnique === "forno") {
-        warnIngredient(
-            "A receita utiliza forno; confira se uma preparação mais simples em panela seria adequada aos ingredientes selecionados."
-        );
+        const note = "A receita utiliza forno; confira se uma preparação mais simples em panela seria adequada aos ingredientes selecionados.";
+        if (!recipe.observacoes.includes(note)) recipe.observacoes.push(note);
     }
 
     const hasPasta = phrasePresent(ingredientText, [
@@ -501,9 +508,8 @@ function validateRecipeCoherence(recipe, products, context = {}) {
     ]);
     const pastaWasCooked = /\b(cozinh|ferv|boil)\w*\b/.test(preparationText);
     if (hasPasta && pastaWasCooked && longestOvenMinutes(recipe.preparo) > 30) {
-        warnIngredient(
-            "O preparo prevê tempo prolongado de forno após cozinhar a massa. Confira o ponto para evitar que ela cozinhe demais."
-        );
+        const note = "O preparo prevê tempo prolongado de forno após cozinhar a massa. Confira o ponto para evitar que ela cozinhe demais.";
+        if (!recipe.observacoes.includes(note)) recipe.observacoes.push(note);
     }
 
     for (const match of preparationText.matchAll(/\b(\d{2,3})\s*graus?\b/g)) {
@@ -611,8 +617,7 @@ function parseRecipe(result, expectedServings, products, context = {}) {
         throw new Error("Resposta não é um objeto de receita.");
     }
     if (parsed.repaired) {
-        recipe.observacoes = Array.isArray(recipe.observacoes) ? recipe.observacoes : [];
-        recipe.observacoes.push("A formatação da resposta foi corrigida automaticamente, sem alterar o conteúdo dos ingredientes e etapas.");
+        generationDiagnostic("A formatação da resposta foi corrigida automaticamente, sem alterar o conteúdo dos ingredientes e etapas.");
     }
 
     // O modelo pode gerar quantidade como número; o Flutter espera String.
@@ -662,9 +667,7 @@ function parseRecipe(result, expectedServings, products, context = {}) {
         throw new Error("Campo preparo com menos de 3 etapas.");
     }
     if (recipe.preparo.length !== stepCount) {
-        const note = "Foram removidas etapas vazias ou sem texto do preparo gerado. Confira se a sequência restante está completa.";
-        recipe.observacoes = Array.isArray(recipe.observacoes) ? recipe.observacoes : [];
-        if (!recipe.observacoes.includes(note)) recipe.observacoes.push(note);
+        generationDiagnostic("Foram removidas etapas vazias ou sem texto do preparo gerado.");
     }
     for (const [index, item] of recipe.ingredientes.entries()) {
         if (!item || typeof item !== "object" || Array.isArray(item)) {
@@ -721,7 +724,12 @@ function parseRecipe(result, expectedServings, products, context = {}) {
 
     // Observações são opcionais. Ignora entradas vazias.
     recipe.observacoes = Array.isArray(recipe.observacoes)
-        ? recipe.observacoes.filter(validText)
+        ? recipe.observacoes.filter(note => {
+            if (!validText(note)) return false;
+            if (!isGenerationDiagnostic(note)) return true;
+            generationDiagnostic(note);
+            return false;
+        })
         : [];
 
     // Uma variedade não confirmada fica entre os ingredientes adicionais,
@@ -815,8 +823,7 @@ function parseRecipe(result, expectedServings, products, context = {}) {
     }
     const recovered = recoverUnresolvedNamedMarkers(recipe.preparo, recipe.ingredientes);
     for (const name of recovered.missing) {
-        const note = `Confira a quantidade de ${name}: o preparo menciona esse ingrediente, mas não há uma medida inequívoca na lista.`;
-        if (!recipe.observacoes.includes(note)) recipe.observacoes.push(note);
+        generationDiagnostic(`Confira a quantidade de ${name}: o preparo menciona esse ingrediente, mas não há uma medida inequívoca na lista.`);
     }
     const measures = recoverLiteralMeasures(recovered.steps, recipe.ingredientes);
     recipe.preparo = normalizePreparation(measures.steps, recipe.ingredientes);
@@ -1065,14 +1072,14 @@ export default {
                         if (!base.observacoes.includes(warning)) base.observacoes.push(warning);
                     }
                     if (initialMode === "referencia" && !usesReference) {
-                        base.observacoes.unshift("Receita criada diretamente com os ingredientes selecionados, pois não foi possível adaptar a referência com coerência.");
+                        generationDiagnostic("Receita criada diretamente com os ingredientes selecionados, pois não foi possível adaptar a referência com coerência.");
                     }
                     const missingComponents = incompleteSelectedComponents(base);
                     const missingCharacteristic = usesReference ? missingCharacteristicIngredients(base, reference, products, proximity) : [];
-                    for (const name of missingCharacteristic) base.observacoes.push(`A adaptação perdeu um componente essencial da referência: ${name}. O resultado é apenas inspirado no prato original.`);
+                    for (const name of missingCharacteristic) generationDiagnostic(`A adaptação perdeu um componente essencial da referência: ${name}.`);
                     for (const name of missingComponents) {
                         const note = `O uso de ${name} no componente sugerido não teve preparo detalhado. Confira como preparar esse componente antes de executar a receita.`;
-                        if (!base.observacoes.includes(note)) base.observacoes.push(note);
+                        generationDiagnostic(note);
                     }
                     recipe = scaleRecipe(base, servings, products);
                     if ((missingComponents.length || missingCharacteristic.length) && attempt === 1) {
@@ -1105,7 +1112,7 @@ export default {
                     if (attempt === 2) {
                         if (incompleteFallback) {
                             ({ base, recipe, generationMode } = incompleteFallback);
-                            console.warn("Chefim: revisão indisponível; mantendo receita com aviso de componente incompleto.");
+                            console.warn("Chefim: revisão indisponível; mantendo receita com componente incompleto.");
                             break;
                         }
                         throw error;

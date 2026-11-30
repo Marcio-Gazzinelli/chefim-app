@@ -382,6 +382,10 @@ export function scaleRecipe(base, servings, products) {
     return {
         nome: base.nome,
         porcoes: servings,
+        ...(Number.isFinite(base.calorias_totais_estimadas) && base.calorias_totais_estimadas > 0 ? {
+            calorias_totais_estimadas: Math.round(base.calorias_totais_estimadas * servings / BASE_SERVINGS),
+            calorias_por_porcao: Math.round(base.calorias_totais_estimadas / BASE_SERVINGS),
+        } : {}),
         ingredientes: visibleIngredients,
         preparo: steps,
         observacoes: notes,

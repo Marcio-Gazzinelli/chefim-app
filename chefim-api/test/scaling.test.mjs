@@ -8,6 +8,15 @@ function ingredient(recipe, name) {
     return recipe.ingredientes.find(item => item.nome === name);
 }
 
+test("recalcula calorias a partir da receita-base e aceita receitas antigas", () => {
+    const base = spaghettiBase();
+    assert.equal(scaleRecipe(base, 5, []).calorias_totais_estimadas, undefined);
+    base.calorias_totais_estimadas = 900;
+    const scaled = scaleRecipe(base, 5, []);
+    assert.equal(scaled.calorias_totais_estimadas, 2250);
+    assert.equal(scaled.calorias_por_porcao, 450);
+});
+
 function spaghettiBase() {
     return {
         nome: "Espaguete ao Molho de Frango",

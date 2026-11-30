@@ -10,6 +10,22 @@ const ingredients = [item("Peito de Frango", 200), item("Molho de Tomate", 200),
 const reference = (name) => `{{ingrediente:${name}}}`;
 const base = (preparo, list = ingredients) => ({ nome: "Espaguete ao molho", porcoes: 2, porcoes_por_leva: 4, ingredientes: list, preparo, observacoes: [] });
 
+test("distingue indicação de corte sliced de uma medida em slices", () => {
+    const list = [item("Cebola", 1, "sliced"), item("Queijo", 2, "slices")];
+    list[0].origem = "selecionado";
+    const parsed = parseRecipe({ response: base(
+        ["Refogue {{ingrediente:Cebola}}.", "Junte {{ingrediente:Queijo}}.", "Sirva."],
+        list,
+    ) }, 2, [{ nome: "Cebola" }]);
+    const scaled = scaleRecipe(parsed, 4, []);
+    assert.equal(scaled.ingredientes[0].unidade, "unidades");
+    assert.equal(scaled.ingredientes[0].quantidade, "2");
+    assert.equal(scaled.ingredientes[1].unidade, "fatias");
+    assert.equal(scaled.ingredientes[1].quantidade, "4");
+    assert.match(scaled.observacoes.join(" "), /Cebola em fatias/);
+    assert.doesNotMatch(JSON.stringify(scaled), /\bsliced?\b/i);
+});
+
 test("repara marcadores antigos deslocados explicitamente segundo os nomes do exemplo", () => {
     const steps = ["Aqueça {{4}} de azeite de oliva e refogue a {{2}} de cebola picada. Adicione o {{3}} de alho picado.", "Cozinhe o {{11}} de macarrão em água.", "Polvilhe com {{12}} de parmesão."];
     const result = scaleRecipe(base(steps), 2, []);

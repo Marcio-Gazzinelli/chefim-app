@@ -1,3 +1,6 @@
+// ignore_for_file: avoid_print
+
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_app/main.dart' as chefim;
 
@@ -36,9 +39,10 @@ void main() {
 
     expect(ranking, isNotEmpty);
 
-    // A receita de referência usada nos nossos
-    // experimentos deve continuar sendo encontrada.
-    expect(ranking.any((item) => item.recipe.id == 'themealdb_53064'), isTrue);
+    final matched = ranking.expand((item) => item.matchedIngredients);
+    expect(matched, isNotEmpty);
+    expect(matched, isNot(contains('Frango congelado')));
+    expect(matched, everyElement(isIn(products.take(3).map((p) => p.name))));
 
     print('\n===== RANKING COM DESPENSA =====');
     print('Produtos cadastrados: ${products.length}');

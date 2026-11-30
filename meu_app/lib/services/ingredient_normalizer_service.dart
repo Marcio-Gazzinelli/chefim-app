@@ -1838,6 +1838,7 @@ class IngredientNormalizerService {
     'cocoa powder': 'cacau em po',
     'coconut milk': 'leite de coco',
     'condensed milk': 'leite condensado',
+    'dulce de leche': 'doce de leite',
     'coriander': 'coentro',
     'courgette': 'abobrinha',
     'cream': 'creme de leite',
@@ -1973,7 +1974,7 @@ class IngredientNormalizerService {
     if (label.isNotEmpty && text != label) {
       text = ' $text '.replaceAll(' $label ', ' ').trim();
     }
-    text = text.replaceAll(RegExp(r'\b(?:camil|barilla|italac|sadia|renata|tio joao)\b'), ' ')
+    text = text.replaceAll(RegExp(r'\b(?:camil|barilla|italac|itambe|sadia|renata|tio joao)\b'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ').trim();
     text = text.replaceFirst(RegExp(r' (?:picad[oa]s?|fatiad[oa]s?|descascad[oa]s?|em cubos|em rodelas)$'), '');
     return _stockNames[text] ?? text;

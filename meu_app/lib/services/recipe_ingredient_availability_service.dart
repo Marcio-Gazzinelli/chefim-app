@@ -55,6 +55,14 @@ class RecipeIngredientAvailabilityService {
 
   _StockMatch _match(Product product, String name) {
     final normalizer = IngredientNormalizerService.instance;
+    // A igualdade textual deve ser avaliada antes de remover a marca cadastrada.
+    // Caso contrário, "Leite Condensado Itambé" (marca = Itambé) vira
+    // "leite condensado" no estoque, mas mantém "itambe" na receita.
+    final rawProductName = normalizer.normalizeText(product.name);
+    final rawIngredientName = normalizer.normalizeText(name);
+    if (rawProductName.isNotEmpty && rawProductName == rawIngredientName) {
+      return _StockMatch.confirmed;
+    }
     final productName = normalizer.stockName(product.name, brand: product.brand);
     final ingredientName = normalizer.stockName(name);
     if (productName.isEmpty || ingredientName.isEmpty) return _StockMatch.absent;

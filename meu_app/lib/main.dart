@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:bcrypt/bcrypt.dart';
 import 'package:flutter/foundation.dart'
     show compute, TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart' as ads;
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:openfoodfacts/openfoodfacts.dart' as off;
@@ -16,9 +20,6 @@ import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:http/http.dart' as http;
-
-import 'dart:convert';
 
 part 'core/app_theme.dart';
 
@@ -83,10 +84,17 @@ Future<void> main() async {
   }
 
   runApp(const ChefimApp());
+
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await ads.MobileAds.instance.initialize();
+    } catch (error) {
+      debugPrint('Chefim: não foi possível iniciar o AdMob: $error');
+    }
+  }
 }
 
-/// Configura a identificação do aplicativo nas consultas feitas ao
-/// Open Food Facts.
+/// Configura a identificação do aplicativo nas consultas ao Open Food Facts.
 void _configureOpenFoodFacts() {
   off.OpenFoodAPIConfiguration.userAgent = off.UserAgent(
     name: 'Chefim',
@@ -113,13 +121,16 @@ class ChefimApp extends StatelessWidget {
   const ChefimApp({super.key});
 
   ThemeData _buildTheme(Brightness brightness) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: chefimPrimary,
-      brightness: brightness,
-    ).copyWith(
-      primary: brightness == Brightness.light ? chefimPrimary : green,
-      onPrimary: brightness == Brightness.light ? Colors.white : const Color(0xFF172019),
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: chefimPrimary,
+          brightness: brightness,
+        ).copyWith(
+          primary: brightness == Brightness.light ? chefimPrimary : green,
+          onPrimary: brightness == Brightness.light
+              ? Colors.white
+              : const Color(0xFF172019),
+        );
 
     return ThemeData(
       useMaterial3: true,

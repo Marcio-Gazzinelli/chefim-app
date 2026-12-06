@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart' as ads;
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -20,6 +19,8 @@ import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+
+import 'services/admob_service.dart';
 
 part 'core/app_theme.dart';
 
@@ -84,14 +85,6 @@ Future<void> main() async {
   }
 
   runApp(const ChefimApp());
-
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      await ads.MobileAds.instance.initialize();
-    } catch (error) {
-      debugPrint('Chefim: não foi possível iniciar o AdMob: $error');
-    }
-  }
 }
 
 /// Configura a identificação do aplicativo nas consultas ao Open Food Facts.

@@ -63,13 +63,6 @@ class _RecipeIngredientsScreen extends StatefulWidget {
 }
 
 class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
-  static const _release = bool.fromEnvironment('dart.vm.product');
-  static const _preview = bool.fromEnvironment('CHEFIM_PREVIEW_AD');
-
-  static const _adUnit = _release
-      ? 'ca-app-pub-6738103395451040/5347087527'
-      : 'ca-app-pub-3940256099942544/1033173712';
-
   static const _selectionLimit = 3;
   static const int _minServings = 1;
   static const int _maxServings = 50;
@@ -79,121 +72,13 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     text: '2',
   );
 
-  ads.InterstitialAd? _readyAd;
-  DateTime? _loadedAt;
-  bool _mayRequest = false;
-  bool _loadingAd = false;
-  bool _closed = false;
   bool _recipeFlowOpen = false;
 
   @override
   void initState() {
     super.initState();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_closed ||
-          kIsWeb ||
-          defaultTargetPlatform != TargetPlatform.android) {
-        return;
-      }
-
-      if (!_release) {
-        if (_preview) {
-          _mayRequest = true;
-          _preloadAd();
-        }
-        return;
-      }
-
-      ads.ConsentInformation.instance.requestConsentInfoUpdate(
-        ads.ConsentRequestParameters(),
-        () {
-          if (_closed) return;
-
-          ads.ConsentForm.loadAndShowConsentFormIfRequired((_) {
-            _checkAdPermission();
-          });
-        },
-        (_) {
-          _checkAdPermission();
-        },
-      );
-    });
-  }
-
-  Future<void> _checkAdPermission() async {
-    if (_closed) return;
-
-    try {
-      _mayRequest = await ads.ConsentInformation.instance.canRequestAds();
-
-      if (_mayRequest && !_closed) {
-        await _preloadAd();
-      }
-    } catch (error) {
-      debugPrint('Chefim: consentimento indisponível: $error');
-    }
-  }
-
-  Future<void> _preloadAd() async {
-    if (!_mayRequest || _closed || _readyAd != null || _loadingAd) {
-      return;
-    }
-
-    _loadingAd = true;
-
-    try {
-      await ads.InterstitialAd.load(
-        adUnitId: _adUnit,
-        request: const ads.AdRequest(),
-        adLoadCallback: ads.InterstitialAdLoadCallback(
-          onAdLoaded: (ad) {
-            _loadingAd = false;
-
-            if (_closed) {
-              ad.dispose();
-              return;
-            }
-
-            _readyAd = ad;
-            _loadedAt = DateTime.now();
-          },
-          onAdFailedToLoad: (error) {
-            _loadingAd = false;
-            debugPrint('Chefim: anúncio indisponível: ${error.code}');
-          },
-        ),
-      );
-    } catch (error) {
-      _loadingAd = false;
-      debugPrint('Chefim: falha ao preparar anúncio: $error');
-    }
-  }
-
-  void _showReadyAd() {
-    final ad = _readyAd;
-    if (ad == null) return;
-
-    _readyAd = null;
-
-    if (DateTime.now().difference(_loadedAt!) >= const Duration(hours: 1)) {
-      ad.dispose();
-      return;
-    }
-
-    ad.fullScreenContentCallback = ads.FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) {
-        ad.dispose();
-      },
-      onAdFailedToShowFullScreenContent: (ad, error) {
-        ad.dispose();
-        debugPrint('Chefim: falha ao exibir anúncio: ${error.message}');
-      },
-    );
-
-    ad.show().catchError((Object error) {
-      ad.dispose();
-      debugPrint('Chefim: falha ao exibir anúncio: $error');
+      if (mounted) AdMobService.instance.prepare();
     });
   }
 
@@ -215,8 +100,6 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
 
   @override
   void dispose() {
-    _closed = true;
-    _readyAd?.dispose();
     _servingsController.dispose();
     super.dispose();
   }
@@ -259,7 +142,7 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     }
 
     if (selected) {
-      _preloadAd();
+      AdMobService.instance.prepare();
     }
 
     setState(() {
@@ -309,7 +192,7 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => RecipeLoadingScreen(
-            onGenerationStarted: _showReadyAd,
+            onGenerationStarted: AdMobService.instance.showReadyAd,
             products: selected,
             servings: servings,
             pantryProducts: widget.products,
@@ -320,6 +203,7 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     } finally {
       if (mounted) {
         setState(() => _recipeFlowOpen = false);
+        AdMobService.instance.prepare();
       }
     }
   }
@@ -342,7 +226,6 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
           final byDate = firstDate.compareTo(secondDate);
           if (byDate != 0) return byDate;
         }
-
         return first.name.toLowerCase().compareTo(second.name.toLowerCase());
       });
     }
@@ -734,3 +617,4 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     );
   }
 }
+

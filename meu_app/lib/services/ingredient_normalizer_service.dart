@@ -1156,7 +1156,13 @@ class IngredientNormalizerService {
     'mostarda': ['mostarda', 'mustard', 'dijon mustard'],
     'maionese': ['maionese', 'mayonnaise'],
     'molho_soja': ['molho de soja', 'shoyu', 'soy sauce'],
-    'molho_tomate': ['molho de tomate', 'molho ao sugo', 'sugo de tomate', 'sugo', 'tomato sauce'],
+    'molho_tomate': [
+      'molho de tomate',
+      'molho ao sugo',
+      'sugo de tomate',
+      'sugo',
+      'tomato sauce',
+    ],
     'pure_tomate': ['pure de tomate', 'tomato puree'],
     'passata': ['passata', 'passata de tomate', 'tomato passata'],
     'polpa_tomate': ['polpa de tomate', 'tomato pulp'],
@@ -1729,8 +1735,9 @@ class IngredientNormalizerService {
     var longestMatch = 0;
     for (final ingredient in _ingredients) {
       if (ingredient.key == 'arroz' &&
-          RegExp(r'\b(?:macarrao|massa|panquecas?|vinagre|farinha|papel|folhas?|oleo|leite|bebida|biscoitos?|bolachas?|creme|flocos|farelo|amido) de arroz\b|\brice (?:flour|noodles?|pancakes?|vinegar|paper|milk|oil|cakes?)\b')
-              .hasMatch(text)) {
+          RegExp(
+            r'\b(?:macarrao|massa|panquecas?|vinagre|farinha|papel|folhas?|oleo|leite|bebida|biscoitos?|bolachas?|creme|flocos|farelo|amido) de arroz\b|\brice (?:flour|noodles?|pancakes?|vinegar|paper|milk|oil|cakes?)\b',
+          ).hasMatch(text)) {
         continue;
       }
       final excluded = _exclusions[ingredient.key] ?? [];
@@ -1795,7 +1802,7 @@ class IngredientNormalizerService {
     'basil': 'manjericao',
     'batatas': 'batata',
     'bay leaf': 'folha de louro',
-    'bay leaves': 'folhas de louro',
+    'bay leaves': 'folha de louro',
     'bbq sauce': 'molho barbecue',
     'beans': 'feijao',
     'beef': 'carne bovina',
@@ -1826,7 +1833,7 @@ class IngredientNormalizerService {
     'cherry tomatoes': 'tomates cereja',
     'chicken': 'frango',
     'chicken breast': 'peito de frango',
-    'chicken breasts': 'peitos de frango',
+    'chicken breasts': 'peito de frango',
     'chicken broth': 'caldo de frango',
     'chicken stock': 'caldo de frango',
     'chickpeas': 'grao de bico',
@@ -1856,7 +1863,7 @@ class IngredientNormalizerService {
     'flour': 'farinha',
     'garlic': 'alho',
     'garlic clove': 'dente de alho',
-    'garlic cloves': 'dentes de alho',
+    'garlic cloves': 'dente de alho',
     'ginger': 'gengibre',
     'green bell pepper': 'pimentao verde',
     'green pepper': 'pimenta verde',
@@ -1883,13 +1890,18 @@ class IngredientNormalizerService {
     'molho ao sugo': 'molho de tomate',
     'mozzarella': 'mucarela',
     'mushroom': 'cogumelo',
-    'mushrooms': 'cogumelos',
+    'mushrooms': 'cogumelo',
     'nutmeg': 'noz moscada',
     'oil': 'oleo',
     'olive oil': 'azeite',
     'onion': 'cebola',
     'onions': 'cebola',
     'ovos': 'ovo',
+    'folhas de louro': 'folha de louro',
+    'cogumelos': 'cogumelo',
+    'peitos de frango': 'peito de frango',
+    'dentes de alho': 'dente de alho',
+    'batatas doces': 'batata doce',
     'parmesan': 'parmesao',
     'parmesan cheese': 'queijo parmesao',
     'parsley': 'salsinha',
@@ -1936,7 +1948,7 @@ class IngredientNormalizerService {
     'sugo de tomate': 'molho de tomate',
     'sunflower oil': 'oleo de girassol',
     'sweet potato': 'batata doce',
-    'sweet potatoes': 'batatas doces',
+    'sweet potatoes': 'batata doce',
     'thyme': 'tomilho',
     'tomates': 'tomate',
     'tomato': 'tomate',
@@ -1968,15 +1980,32 @@ class IngredientNormalizerService {
   };
 
   String stockName(String name, {String? brand}) {
-    var text = normalizeText(name.replaceAll(
-      RegExp(r'\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|unidades?)\b', caseSensitive: false), ' '));
+    var text = normalizeText(
+      name.replaceAll(
+        RegExp(
+          r'\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|unidades?)\b',
+          caseSensitive: false,
+        ),
+        ' ',
+      ),
+    );
     final label = normalizeText(brand ?? '');
     if (label.isNotEmpty && text != label) {
       text = ' $text '.replaceAll(' $label ', ' ').trim();
     }
-    text = text.replaceAll(RegExp(r'\b(?:camil|barilla|italac|itambe|sadia|renata|tio joao)\b'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ').trim();
-    text = text.replaceFirst(RegExp(r' (?:picad[oa]s?|fatiad[oa]s?|descascad[oa]s?|em cubos|em rodelas)$'), '');
+    text = text
+        .replaceAll(
+          RegExp(r'\b(?:camil|barilla|italac|itambe|sadia|renata|tio joao)\b'),
+          ' ',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    text = text.replaceFirst(
+      RegExp(
+        r' (?:picad[oa]s?|fatiad[oa]s?|descascad[oa]s?|em cubos|em rodelas)$',
+      ),
+      '',
+    );
     return _stockNames[text] ?? text;
   }
 
@@ -1987,7 +2016,8 @@ class IngredientNormalizerService {
     if (item == null) return null;
     final base = normalizeText(item.categoryName);
     if (name == base) return item;
-    for (final variety in _varieties[item.categoryKey] ?? const <IngredientVariety>[]) {
+    for (final variety
+        in _varieties[item.categoryKey] ?? const <IngredientVariety>[]) {
       if (variety.key != item.varietyKey) continue;
       for (final alias in [variety.name, ...variety.aliases]) {
         final word = normalizeText(alias);

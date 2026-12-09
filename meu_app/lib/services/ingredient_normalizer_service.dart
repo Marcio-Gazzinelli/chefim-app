@@ -857,7 +857,6 @@ class IngredientNormalizerService {
       'carne bovina',
       'carne moida',
       'carne moída',
-      'patinho',
       'acem',
       'acém',
       'beef',
@@ -866,7 +865,6 @@ class IngredientNormalizerService {
       'bife',
       'beef steak',
       'contrafile',
-      'alcatra',
     ],
     'carne_suina': [
       'carne suina',
@@ -877,7 +875,6 @@ class IngredientNormalizerService {
       'pork',
       'pork chops',
       'pork shoulder',
-      'costelinha suina',
     ],
     'bacon': ['bacon', 'bacon em cubos', 'pancetta', 'guanciale'],
     'linguica': [
@@ -1400,6 +1397,27 @@ class IngredientNormalizerService {
     ],
     'frango': [
       IngredientVariety(
+        key: 'asa',
+        name: 'Asa de frango',
+        aliases: [
+          'asa de frango',
+          'asas de frango',
+          'chicken wing',
+          'chicken wings',
+        ],
+        searchTerms: ['chicken wings'],
+      ),
+      IngredientVariety(
+        key: 'coxinha_asa',
+        name: 'Coxinha da asa de frango',
+        aliases: [
+          'coxinha da asa de frango',
+          'coxinhas da asa de frango',
+          'chicken wing drumette',
+        ],
+        searchTerms: ['chicken wings'],
+      ),
+      IngredientVariety(
         key: 'peito',
         name: 'Peito de frango',
         aliases: ['peito de frango', 'chicken breast'],
@@ -1484,6 +1502,66 @@ class IngredientNormalizerService {
     ],
     'carne_bovina': [
       IngredientVariety(
+        key: 'lombo',
+        name: 'Lombo bovino',
+        aliases: ['lombo bovino', 'lombo de boi', 'beef loin'],
+        searchTerms: ['beef loin'],
+      ),
+      IngredientVariety(
+        key: 'costela',
+        name: 'Costela bovina',
+        aliases: ['costela bovina', 'costela de boi', 'beef ribs'],
+        searchTerms: ['beef ribs', 'short ribs'],
+      ),
+      IngredientVariety(
+        key: 'patinho',
+        name: 'Patinho',
+        aliases: ['patinho', 'patinho bovino', 'beef knuckle'],
+        searchTerms: ['beef knuckle'],
+      ),
+      IngredientVariety(
+        key: 'alcatra',
+        name: 'Alcatra',
+        aliases: ['alcatra', 'alcatra bovina', 'rump steak'],
+        searchTerms: ['rump steak'],
+      ),
+      IngredientVariety(
+        key: 'picanha',
+        name: 'Picanha',
+        aliases: ['picanha', 'picanha bovina', 'rump cap'],
+        searchTerms: ['picanha', 'rump cap'],
+      ),
+      IngredientVariety(
+        key: 'maminha',
+        name: 'Maminha',
+        aliases: ['maminha', 'maminha bovina', 'tri tip'],
+        searchTerms: ['tri tip'],
+      ),
+      IngredientVariety(
+        key: 'fraldinha',
+        name: 'Fraldinha',
+        aliases: ['fraldinha', 'fraldinha bovina', 'flank steak'],
+        searchTerms: ['flank steak'],
+      ),
+      IngredientVariety(
+        key: 'file_mignon',
+        name: 'Filé-mignon',
+        aliases: ['file mignon', 'file mignon bovino', 'beef tenderloin'],
+        searchTerms: ['beef tenderloin', 'filet mignon'],
+      ),
+      IngredientVariety(
+        key: 'cupim',
+        name: 'Cupim',
+        aliases: ['cupim', 'cupim bovino', 'beef hump'],
+        searchTerms: ['beef hump'],
+      ),
+      IngredientVariety(
+        key: 'musculo',
+        name: 'Músculo',
+        aliases: ['musculo', 'musculo bovino', 'beef shank'],
+        searchTerms: ['beef shank'],
+      ),
+      IngredientVariety(
         key: 'moida',
         name: 'Carne moída',
         aliases: ['carne moida', 'minced beef', 'ground beef'],
@@ -1504,15 +1582,49 @@ class IngredientNormalizerService {
     ],
     'carne_suina': [
       IngredientVariety(
+        key: 'costela',
+        name: 'Costela suína',
+        aliases: [
+          'costela suina',
+          'costela de porco',
+          'costelinha suina',
+          'costelinha de porco',
+          'pork ribs',
+        ],
+        searchTerms: ['pork ribs'],
+      ),
+      IngredientVariety(
+        key: 'pernil',
+        name: 'Pernil suíno',
+        aliases: ['pernil suino', 'pernil de porco', 'pork leg'],
+        searchTerms: ['pork leg'],
+      ),
+      IngredientVariety(
+        key: 'file_mignon',
+        name: 'Filé-mignon suíno',
+        aliases: [
+          'file mignon suino',
+          'file mignon de porco',
+          'pork tenderloin',
+        ],
+        searchTerms: ['pork tenderloin'],
+      ),
+      IngredientVariety(
         key: 'lombo',
         name: 'Lombo suíno',
-        aliases: ['lombo suino', 'pork loin'],
+        aliases: ['lombo suino', 'lombo de porco', 'pork loin'],
         searchTerms: ['pork loin'],
       ),
       IngredientVariety(
         key: 'costeleta',
         name: 'Costeleta suína',
-        aliases: ['costeleta suina', 'pork chops'],
+        aliases: [
+          'costeleta suina',
+          'bisteca suina',
+          'bisteca de porco',
+          'bistecas de porco',
+          'pork chops',
+        ],
         searchTerms: ['pork chops'],
       ),
       IngredientVariety(
@@ -1729,7 +1841,7 @@ class IngredientNormalizerService {
   };
 
   NormalizedIngredient? identify(String productName) {
-    final text = normalizeText(productName);
+    final text = _identificationText(productName);
     if (text.isEmpty) return null;
     NormalizedIngredient? bestMatch;
     var longestMatch = 0;
@@ -1767,7 +1879,7 @@ class IngredientNormalizerService {
   IdentifiedIngredient? identifyDetailed(String productName) {
     final category = identify(productName);
     if (category == null) return null;
-    final normalizedName = normalizeText(productName);
+    final normalizedName = _identificationText(productName);
     final varieties = _varieties[category.key] ?? [];
     IngredientVariety? bestVariety;
     var longestMatch = 0;
@@ -1789,9 +1901,67 @@ class IngredientNormalizerService {
     );
   }
 
+  // Os nomes abreviados só valem para o rótulo inteiro, após limpar
+  // marca e embalagem. Um rótulo com espécie explícita mantém a espécie.
+  static const _shortMeatCuts = {
+    'lombo': 'lombo suino',
+    'lombos': 'lombo suino',
+    'costela': 'costela bovina',
+    'costelas': 'costela bovina',
+    'costelinha': 'costelinha suina',
+    'costelinhas': 'costelinha suina',
+    'pernil': 'pernil suino',
+    'pernis': 'pernil suino',
+    'coxa': 'coxa de frango',
+    'coxas': 'coxa de frango',
+    'sobrecoxas': 'sobrecoxa',
+    'asa': 'asa de frango',
+    'asas': 'asa de frango',
+    'coxinha da asa': 'coxinha da asa de frango',
+    'coxinhas da asa': 'coxinha da asa de frango',
+  };
+
+  String _identificationText(String name) =>
+      _shortMeatCuts[_cleanStockName(name)] ?? normalizeText(name);
+
   // Equivalências do nome completo para conferência física de estoque.
   // Termos de busca podem incluir substituições e não servem como identidade.
   static const _stockNames = {
+    'arroz tipo 1': 'arroz',
+    'arroz branco tipo 1': 'arroz branco',
+    'arroz parboilizado tipo 1': 'arroz parboilizado',
+    'batatas inglesas': 'batata',
+    'batata inglesa': 'batata',
+    'carne bovina moida': 'carne moida',
+    'carne bovina moida de patinho': 'patinho moido',
+    'carne moida de patinho': 'patinho moido',
+    'carne moida patinho': 'patinho moido',
+    'cebolas brancas': 'cebola branca',
+    'cebolas roxas': 'cebola roxa',
+    'boneless skinless chicken breast': 'peito de frango sem pele e sem osso',
+    'cherry tomato': 'tomate cereja',
+    'coxas de frango': 'coxa de frango',
+    'feijao carioca tipo 1': 'feijao carioca',
+    'feijao preto tipo 1': 'feijao preto',
+    'farinha de trigo tipo 1': 'farinha de trigo',
+    'file de peito de frango congelado': 'peito de frango congelado',
+    'file de peito de frango': 'peito de frango',
+    'files de peito de frango': 'peito de frango',
+    'leite uht': 'leite',
+    'leite uht integral': 'leite integral',
+    'leite integral uht': 'leite integral',
+    'leite uht desnatado': 'leite desnatado',
+    'leite desnatado uht': 'leite desnatado',
+    'leite uht semidesnatado': 'leite semidesnatado',
+    'leite semidesnatado uht': 'leite semidesnatado',
+    'massa alimenticia espaguete': 'espaguete',
+    'massa alimenticia parafuso': 'macarrao parafuso',
+    'massa alimenticia penne': 'macarrao penne',
+    'oleo de soja refinado': 'oleo de soja',
+    'oleo de girassol refinado': 'oleo de girassol',
+    'sal refinado iodado': 'sal refinado',
+    'tomates cereja': 'tomate cereja',
+    'tomates italianos': 'tomate italiano',
     'all purpose flour': 'farinha de trigo',
     'aubergine': 'berinjela',
     'azeite de oliva': 'azeite',
@@ -1867,7 +2037,7 @@ class IngredientNormalizerService {
     'ginger': 'gengibre',
     'green bell pepper': 'pimentao verde',
     'green pepper': 'pimenta verde',
-    'ground beef': 'carne bovina moida',
+    'ground beef': 'carne moida',
     'ground black pepper': 'pimenta do reino moida',
     'ground pork': 'carne suina moida',
     'hamburger buns': 'paes de hamburguer',
@@ -1885,7 +2055,7 @@ class IngredientNormalizerService {
     'massa alimenticia': 'macarrao',
     'milk': 'leite',
     'milk powder': 'leite em po',
-    'minced beef': 'carne bovina moida',
+    'minced beef': 'carne moida',
     'minced pork': 'carne suina moida',
     'molho ao sugo': 'molho de tomate',
     'mozzarella': 'mucarela',
@@ -1979,9 +2149,26 @@ class IngredientNormalizerService {
     'zucchini': 'abobrinha',
   };
 
+  static final _stockPackageSuffix = RegExp(
+    r'(?:\s+|\s*\(\s*)'
+    r'(?:(?:pacote|embalagem|lata|caixa|frasco|garrafa|sach[eê])\s+(?:de\s+)?)?'
+    r'\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|un(?:id(?:ades?)?)?)'
+    r'\.?\s*\)?\s*$',
+    caseSensitive: false,
+  );
+
+  String stockLabel(String name) =>
+      normalizeText(name.trim().replaceFirst(_stockPackageSuffix, ''));
+
   String stockName(String name, {String? brand}) {
+    final text = _cleanStockName(name, brand: brand);
+    return _shortMeatCuts[text] ?? _stockNames[text] ?? text;
+  }
+
+  String _cleanStockName(String name, {String? brand}) {
+    final withoutPackage = name.replaceFirst(_stockPackageSuffix, '');
     var text = normalizeText(
-      name.replaceAll(
+      withoutPackage.replaceAll(
         RegExp(
           r'\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|unidades?)\b',
           caseSensitive: false,
@@ -2002,11 +2189,12 @@ class IngredientNormalizerService {
         .trim();
     text = text.replaceFirst(
       RegExp(
-        r' (?:picad[oa]s?|fatiad[oa]s?|descascad[oa]s?|em cubos|em rodelas)$',
+        r' (?:bem )?(?:picad[oa]s?|fatiad[oa]s?|descascad[oa]s?|'
+        r'em cubos|em rodelas|em fatias|em tiras)$',
       ),
       '',
     );
-    return _stockNames[text] ?? text;
+    return text;
   }
 
   // Só aceita a variedade quando o nome inteiro a identifica. Por exemplo,

@@ -7,12 +7,29 @@ class RecipeIngredientAvailabilityService {
 
   static final instance = RecipeIngredientAvailabilityService._();
 
-  // Reconhece indicações de peso da embalagem no final do nome comercial.
-  // Exemplos: "Pacote 100g", "pacote de 100 g", "Pacote 0,5 kg".
-  static final _packageWeightSuffix = RegExp(
-    r'\s+pacote\s+(?:de\s+)?\d+(?:[.,]\d+)?\s*(?:kg|g)\s*$',
-    caseSensitive: false,
-  );
+  // Só permite estas variedades quando a receita pede o ingrediente genérico.
+  static const _genericStockNames = {
+    'arroz': {'arroz parboilizado'},
+    'batata doce': {'batata doce roxa'},
+    'cebola': {'cebola branca', 'cebola roxa'},
+    'carne moida': {'patinho moido'},
+    'coxa de frango': {'coxa de frango sem pele'},
+    'feijao': {'feijao carioca', 'feijao fradinho', 'feijao preto'},
+    'oleo': {
+      'oleo de girassol',
+      'oleo de milho',
+      'oleo de soja',
+      'oleo vegetal',
+    },
+    'oleo vegetal': {'oleo de girassol', 'oleo de milho', 'oleo de soja'},
+    'peito de frango': {
+      'peito de frango congelado',
+      'peito de frango sem osso',
+      'peito de frango sem pele',
+      'peito de frango sem pele e sem osso',
+    },
+    'sal': {'sal refinado', 'sal marinho'},
+  };
 
   // Um ovo com tamanho, cor ou categoria definidos atende ao pedido genérico.
   static final _wholeEggLabel = RegExp(
@@ -81,14 +98,10 @@ class RecipeIngredientAvailabilityService {
 
     // Compara o nome comercial completo, retirando apenas o sufixo de
     // embalagem. A marca e o sabor continuam presentes nesta comparação.
-    final productLabel = product.name.replaceFirst(_packageWeightSuffix, '');
-    final ingredientLabel = name.replaceFirst(_packageWeightSuffix, '');
-    if (productLabel != product.name || ingredientLabel != name) {
-      final normalizedLabel = normalizer.normalizeText(productLabel);
-      if (normalizedLabel.isNotEmpty &&
-          normalizedLabel == normalizer.normalizeText(ingredientLabel)) {
-        return _StockMatch.confirmed;
-      }
+    final productLabel = normalizer.stockLabel(product.name);
+    if (productLabel.isNotEmpty &&
+        productLabel == normalizer.stockLabel(name)) {
+      return _StockMatch.confirmed;
     }
 
     final productName = normalizer.stockName(
@@ -99,13 +112,13 @@ class RecipeIngredientAvailabilityService {
     if (productName.isEmpty || ingredientName.isEmpty) {
       return _StockMatch.absent;
     }
-    if (productName == ingredientName) {
+    if (productName == ingredientName ||
+        (_genericStockNames[ingredientName]?.contains(productName) ?? false)) {
       return _StockMatch.confirmed;
     }
 
     final stock = normalizer.stockVariety(productName);
-    if (ingredientName == 'ovo' &&
-        _wholeEggLabel.hasMatch(rawProductName)) {
+    if (ingredientName == 'ovo' && _wholeEggLabel.hasMatch(productLabel)) {
       return _StockMatch.confirmed;
     }
     final needed = normalizer.stockVariety(ingredientName);
@@ -224,7 +237,7 @@ double? _recipeAmount(String text) {
 
 (String, double) _stockMeasure(String unit) {
   final key = IngredientNormalizerService.instance.normalizeText(unit);
-  return switch (key){
+  return switch (key) {
     'kg' ||
     'quilo' ||
     'quilos' ||

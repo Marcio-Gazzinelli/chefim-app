@@ -24,7 +24,6 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
   bool _saving = false;
   late bool _saved;
 
-
   @override
   void initState() {
     super.initState();
@@ -41,14 +40,24 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
     if (_openingStock || _stockUpdated || _adjusting) return;
     setState(() => _openingStock = true);
     try {
-      final stock = await DatabaseService.instance.getProducts(userId: widget.userId);
+      final stock = await DatabaseService.instance.getProducts(
+        userId: widget.userId,
+      );
       if (!mounted) return;
       setState(() => _stock = stock);
-      final preview = RecipeIngredientAvailabilityService.instance.preview(recipe, stock);
+      final preview = RecipeIngredientAvailabilityService.instance.preview(
+        recipe,
+        stock,
+      );
       final balances = await Navigator.of(context).push<Map<Product, double>>(
-        MaterialPageRoute(builder: (_) => _RecipeStockPage(
-          userId: widget.userId, balances: preview.after, pastaTypes: preview.pastaTypes, notices: preview.notices,
-        )),
+        MaterialPageRoute(
+          builder: (_) => _RecipeStockPage(
+            userId: widget.userId,
+            balances: preview.after,
+            pastaTypes: preview.pastaTypes,
+            notices: preview.notices,
+          ),
+        ),
       );
       if (!mounted || balances == null) return;
       setState(() {
@@ -59,9 +68,16 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
               p.copyWith(quantity: balances[p] ?? p.quantity),
         ];
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Despensa atualizada.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Despensa atualizada.')));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível carregar a despensa.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível carregar a despensa.'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _openingStock = false);
     }
@@ -72,7 +88,10 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
     setState(() => _adjusting = true);
 
     try {
-      final updated = await AiRecipeService.instance.scaleRecipe(recipe, servings);
+      final updated = await AiRecipeService.instance.scaleRecipe(
+        recipe,
+        servings,
+      );
       if (!mounted) return;
       setState(() {
         recipe = updated;
@@ -80,9 +99,8 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
       });
     } on AiRecipeRateLimitException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -333,7 +351,9 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
                         child: Text('$servings'),
                       ),
                   ],
-                  onChanged: _adjusting || _openingStock ? null : _adjustServings,
+                  onChanged: _adjusting || _openingStock
+                      ? null
+                      : _adjustServings,
                 ),
               ],
             ),
@@ -414,9 +434,13 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
             label: const Text('Copiar receita'),
           ),
           FilledButton.icon(
-            onPressed: _adjusting || _openingStock || _stockUpdated ? null : _updateStock,
+            onPressed: _adjusting || _openingStock || _stockUpdated
+                ? null
+                : _updateStock,
             icon: const Icon(Icons.inventory_2_outlined),
-            label: Text(_stockUpdated ? 'Despensa atualizada' : 'Atualizar ingredientes'),
+            label: Text(
+              _stockUpdated ? 'Despensa atualizada' : 'Atualizar ingredientes',
+            ),
           ),
         ]),
       ),
@@ -425,7 +449,12 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
 }
 
 class _RecipeStockPage extends StatefulWidget {
-  const _RecipeStockPage({required this.userId, required this.balances, required this.pastaTypes, required this.notices});
+  const _RecipeStockPage({
+    required this.userId,
+    required this.balances,
+    required this.pastaTypes,
+    required this.notices,
+  });
   final int? userId;
   final Map<Product, double> balances;
   final Map<Product, Set<String>> pastaTypes;
@@ -447,10 +476,12 @@ class _RecipeStockPageState extends State<_RecipeStockPage> {
     try {
       await DatabaseService.instance.consumeRecipeStock(widget.userId, changes);
     } catch (_) {
-      if (mounted) setState(() {
-        saving = false;
-        error = 'Não foi possível atualizar. Volte à receita e reabra a prévia para conferir os saldos.';
-      });
+      if (mounted) {
+        setState(() {
+          saving = false;
+          error = 'Não foi possível atualizar. Volte à receita e reabra a prévia para conferir os saldos.';
+        });
+      }
       return;
     }
     if (mounted) Navigator.pop(context, changes);
@@ -475,31 +506,39 @@ class _RecipeStockPageState extends State<_RecipeStockPage> {
               if (balances.isNotEmpty) ...[
                 Text('Quais produtos você usou?', style: styles.titleLarge),
                 const SizedBox(height: 6),
-                const Text('Confira o saldo de cada lote e marque os que deseja atualizar.'),
+                const Text(
+                  'Confira o saldo de cada lote e marque os que deseja atualizar.',
+                ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Selecionar tudo'),
                   value: all,
-                  onChanged: !enabled ? null : (value) => setState(() {
-                    selected.clear();
-                    if (value == true) selected.addAll(balances.keys);
-                  }),
+                  onChanged: !enabled
+                      ? null
+                      : (value) => setState(() {
+                          selected.clear();
+                          if (value == true) selected.addAll(balances.keys);
+                        }),
                 ),
                 for (final entry in balances.entries)
                   Card.outlined(
                     margin: const EdgeInsets.only(bottom: 10),
-                    color: selected.contains(entry.key) ? colors.primaryContainer : null,
+                    color: selected.contains(entry.key)
+                        ? colors.primaryContainer
+                        : null,
                     child: CheckboxListTile(
                       value: selected.contains(entry.key),
                       title: Text(entry.key.name, style: styles.titleMedium),
                       controlAffinity: ListTileControlAffinity.trailing,
-                      onChanged: !enabled ? null : (value) => setState(() {
-                        if (value == true) {
-                          selected.add(entry.key);
-                        } else {
-                          selected.remove(entry.key);
-                        }
-                      }),
+                      onChanged: !enabled
+                          ? null
+                          : (value) => setState(() {
+                              if (value == true) {
+                                selected.add(entry.key);
+                              } else {
+                                selected.remove(entry.key);
+                              }
+                            }),
                       subtitle: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Column(
@@ -512,18 +551,26 @@ class _RecipeStockPageState extends State<_RecipeStockPage> {
                               runSpacing: 4,
                               children: [
                                 Text('Antes  ${entry.key.quantityLabel}'),
-                                Text('Depois  ${_formatAmount(entry.value)} ${_displayUnit(entry.key.unit, entry.value)}',
-                                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                                Text(
+                                  'Depois  ${_formatAmount(entry.value)} ${_displayUnit(entry.key.unit, entry.value)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ],
                             ),
                             if (entry.value == 0) ...[
                               const SizedBox(height: 6),
-                              Text('Será removido da despensa.',
-                                  style: TextStyle(color: colors.error)),
+                              Text(
+                                'Será removido da despensa.',
+                                style: TextStyle(color: colors.error),
+                              ),
                             ],
                             if (widget.pastaTypes.containsKey(entry.key)) ...[
                               const SizedBox(height: 8),
-                              Text('Confira o tipo de macarrão. A receita pede ${widget.pastaTypes[entry.key]!.join(', ')}.'),
+                              Text(
+                                'Confira o tipo de macarrão. A receita pede ${widget.pastaTypes[entry.key]!.join(', ')}.',
+                              ),
                             ],
                           ],
                         ),
@@ -533,31 +580,52 @@ class _RecipeStockPageState extends State<_RecipeStockPage> {
               ] else
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Column(children: [
-                    Icon(Icons.kitchen_outlined, size: 40, color: colors.primary),
-                    const SizedBox(height: 12),
-                    Text(widget.notices.isEmpty ? 'Nenhum ingrediente encontrado na despensa.'
-                        : 'Nenhum saldo disponível para baixa automática.',
-                        textAlign: TextAlign.center, style: styles.titleMedium),
-                  ]),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.kitchen_outlined,
+                        size: 40,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        widget.notices.isEmpty
+                            ? 'Nenhum ingrediente encontrado na despensa.'
+                            : 'Nenhum saldo disponível para baixa automática.',
+                        textAlign: TextAlign.center,
+                        style: styles.titleMedium,
+                      ),
+                    ],
+                  ),
                 ),
               for (final notice in widget.notices)
-                ListTile(leading: const Icon(Icons.info_outline), title: Text(notice)),
-              if (error != null) Text(error!, style: TextStyle(color: colors.error)),
+                ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: Text(notice),
+                ),
+              if (error != null)
+                Text(error!, style: TextStyle(color: colors.error)),
             ],
           ),
         ),
-        bottomNavigationBar: balances.isEmpty ? null : SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton.icon(
-              onPressed: !enabled || selected.isEmpty ? null : _apply,
-              icon: const Icon(Icons.check),
-              label: Text(saving ? 'Atualizando…' : selected.isEmpty
-                  ? 'Atualizar despensa' : 'Atualizar despensa (${selected.length})'),
-            ),
-          ),
-        ),
+        bottomNavigationBar: balances.isEmpty
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: FilledButton.icon(
+                    onPressed: !enabled || selected.isEmpty ? null : _apply,
+                    icon: const Icon(Icons.check),
+                    label: Text(
+                      saving
+                          ? 'Atualizando…'
+                          : selected.isEmpty
+                          ? 'Atualizar despensa'
+                          : 'Atualizar despensa (${selected.length})',
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }

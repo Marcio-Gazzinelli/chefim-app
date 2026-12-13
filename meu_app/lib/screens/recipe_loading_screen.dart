@@ -3,12 +3,14 @@ part of '../main.dart';
 class RecipeLoadingScreen extends StatefulWidget {
   const RecipeLoadingScreen({
     super.key,
+    this.onGenerationStarted,
     required this.products,
     required this.pantryProducts,
     required this.userId,
     required this.servings,
   });
 
+  final VoidCallback? onGenerationStarted;
   final List<Product> products;
   final List<Product> pantryProducts;
   final int? userId;
@@ -24,6 +26,7 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
   String? _error;
   bool _canRetry = false;
   bool _generating = false;
+
   bool get _isActive => mounted && ModalRoute.of(context)?.isCurrent == true;
 
   @override
@@ -31,12 +34,12 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
+      if (!_isActive) return;
 
-      if (ModalRoute.of(context)?.isCurrent == true) {
-        _generate();
+      _generate();
+
+      if (_generating && _error == null) {
+        widget.onGenerationStarted?.call();
       }
     });
   }
@@ -54,36 +57,47 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
 
     try {
       AiRecipeService.instance.checkRateLimit();
-      final recognized = widget.products.where((product) {
-        final days = product.days;
-        return product.quantity.isFinite &&
-            product.quantity > 0 &&
-            (days == null || days >= 0) &&
-            IngredientNormalizerService.instance.identify(product.name) != null;
-      }).toList(growable: false);
+
+      final recognized = widget.products
+          .where((product) {
+            final days = product.days;
+
+            return product.quantity.isFinite &&
+                product.quantity > 0 &&
+                (days == null || days >= 0) &&
+                IngredientNormalizerService.instance.identify(product.name) !=
+                    null;
+          })
+          .toList(growable: false);
 
       if (recognized.isEmpty) {
         if (!_isActive) return;
+
         setState(() {
-          _error = 'Nenhum ingrediente selecionado pôde ser usado. '
+          _error =
+              'Nenhum ingrediente selecionado pôde ser usado. '
               'Volte e escolha outros produtos da despensa.';
         });
-
         return;
       }
 
       if (!_isActive) return;
+
       setState(() {
         _stage = 'Avaliando a proximidade culinária';
+
         if (recognized.length != widget.products.length) {
           _notice = 'Alguns ingredientes selecionados ficaram de fora.';
         }
       });
 
       List<TheMealDbRankedRecipe> ranking = const [];
+
       try {
-        ranking = await TheMealDbRankingService.instance
-            .searchAndRankProducts(products: recognized, pantryProducts: widget.pantryProducts);
+        ranking = await TheMealDbRankingService.instance.searchAndRankProducts(
+          products: recognized,
+          pantryProducts: widget.pantryProducts,
+        );
       } catch (error) {
         debugPrint(
           'Chefim: referências indisponíveis; usando geração direta: $error',
@@ -93,6 +107,7 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       if (!_isActive) return;
 
       TheMealDbRankedRecipe? trustedReference;
+
       for (final candidate in ranking) {
         if (candidate.isTrustedReference) {
           trustedReference = candidate;
@@ -101,11 +116,17 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       }
 
       late final AiGeneratedRecipe recipe;
+
       if (trustedReference == null) {
-        debugPrint('Chefim: geração direta; nenhuma referência atingiu a confiança necessária.');
+        debugPrint(
+          'Chefim: geração direta; nenhuma referência atingiu '
+          'a confiança necessária.',
+        );
+
         setState(() {
           _stage = 'Criando uma receita adequada aos ingredientes';
         });
+
         recipe = await AiRecipeService.instance.generateDirectRecipe(
           products: recognized,
           servings: widget.servings,
@@ -114,6 +135,7 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
         setState(() {
           _stage = 'Adaptando uma referência culinária compatível';
         });
+
         recipe = await AiRecipeService.instance.adaptRecipe(
           products: recognized,
           reference: trustedReference.recipe,
@@ -122,13 +144,8 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
         );
       }
 
-      if (!mounted) {
-        return;
-      }
-
-      if (ModalRoute.of(context)?.isCurrent != true) {
-        return;
-      }
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
 
       Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute<void>(
@@ -142,29 +159,26 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       );
     } on AiRecipeRateLimitException catch (error) {
       if (!_isActive) return;
+
       setState(() {
         _error = error.toString();
         _canRetry = false;
       });
+
       Future<void>.delayed(error.retryAfter, () {
-        if (mounted) setState(() => _canRetry = true);
+        if (mounted) {
+          setState(() => _canRetry = true);
+        }
       });
     } catch (error, stackTrace) {
       debugPrint('Chefim: erro ao gerar receita: $error');
       debugPrintStack(stackTrace: stackTrace);
 
-      if (!mounted) {
-        return;
-      }
-
-      if (ModalRoute.of(context)?.isCurrent != true) {
-        return;
-      }
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
 
       setState(() {
-        _error =
-            'Não foi possível gerar sua receita. '
-            'Tente novamente.';
+        _error = 'Não foi possível gerar sua receita. Tente novamente.';
         _canRetry = true;
       });
     } finally {

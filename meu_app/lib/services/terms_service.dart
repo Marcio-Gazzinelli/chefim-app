@@ -1,4 +1,3 @@
-
 part of '../main.dart';
 
 class TermsService {
@@ -6,16 +5,14 @@ class TermsService {
 
   static final instance = TermsService._();
 
-  static const String currentVersion = '1.0';
-  static const String privacyVersion = '1.0';
+  static const String currentVersion = '1.1';
+  static const String privacyVersion = '1.1';
 
   String _acceptanceKey(String email) {
     return 'legal_acceptance_${email.trim().toLowerCase()}';
   }
 
-  Future<Map<String, dynamic>?> _readAcceptance(
-    String email,
-  ) async {
+  Future<Map<String, dynamic>?> _readAcceptance(String email) async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_acceptanceKey(email));
 
@@ -48,8 +45,7 @@ class TermsService {
   Future<void> accept(String email) async {
     final prefs = await SharedPreferences.getInstance();
 
-    final acceptedAt =
-        DateTime.now().toUtc().toIso8601String();
+    final acceptedAt = DateTime.now().toUtc().toIso8601String();
 
     final data = {
       'terms_version': currentVersion,
@@ -64,9 +60,7 @@ class TermsService {
     );
 
     if (!saved) {
-      throw StateError(
-        'Não foi possível registrar o aceite dos documentos.',
-      );
+      throw StateError('Não foi possível registrar o aceite dos documentos.');
     }
   }
 

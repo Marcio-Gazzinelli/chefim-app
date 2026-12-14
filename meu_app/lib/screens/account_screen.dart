@@ -4,7 +4,7 @@ extension _AccountScreen on _ChefimShellState {
   Widget accountPage() {
     return EntryPage(
       title: 'Minha conta',
-      builder: (pageContext, _) => [
+      builder: (pageContext, refresh) => [
         const SizedBox(height: 18),
         panel(
           Column(
@@ -13,6 +13,10 @@ extension _AccountScreen on _ChefimShellState {
               Text('Nome', style: type(12, color: muted)),
               Text(name ?? '', style: type(15, bold: true)),
               const SizedBox(height: 16),
+              TextButton(
+                onPressed: () => editName(pageContext, refresh),
+                child: const Text('Editar nome'),
+              ),
               Text('E-mail', style: type(12, color: muted)),
               Text(email ?? '', style: type(15, bold: true)),
               const SizedBox(height: 16),
@@ -22,7 +26,7 @@ extension _AccountScreen on _ChefimShellState {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Conta armazenada somente neste aparelho.',
+                      'Conta online. Despensa armazenada neste aparelho.',
                       style: type(11, color: muted),
                     ),
                   ),
@@ -58,7 +62,7 @@ extension _AccountScreen on _ChefimShellState {
         const SizedBox(height: 8),
         Text(
           'A exclusão remove permanentemente a conta e os dados associados '
-          'salvos neste aparelho.',
+          'no Supabase e neste aparelho.',
           style: type(11, color: muted),
           textAlign: TextAlign.center,
         ),
@@ -210,12 +214,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     });
 
     try {
-      final user = await DatabaseService.instance.getUserById(widget.userId);
-
-      final currentPasswordIsCorrect =
-          user != null &&
-          PasswordService.verify(currentValue, user.passwordHash);
-
+      final currentPasswordIsCorrect = await _Account.verify(currentValue);
       if (!currentPasswordIsCorrect) {
         if (!mounted) return;
 
@@ -226,13 +225,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
         return;
       }
 
-      final newPasswordHash = PasswordService.hash(newValue);
-
-      await DatabaseService.instance.updateUserPassword(
-        userId: widget.userId,
-        passwordHash: newPasswordHash,
-      );
-
+      await _client.auth.updateUser(UserAttributes(password: newValue));
       if (!mounted) return;
 
       Navigator.pop(context, true);
@@ -361,12 +354,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     });
 
     try {
-      final user = await DatabaseService.instance.getUserById(widget.userId);
-
-      final passwordIsCorrect =
-          user != null &&
-          PasswordService.verify(_password.text, user.passwordHash);
-
+      final passwordIsCorrect = await _Account.verify(_password.text);
       if (!passwordIsCorrect) {
         if (!mounted) return;
 
@@ -402,7 +390,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             const Text(
               'Esta ação excluirá permanentemente sua '
               'conta, os produtos da despensa e os itens '
-              'da lista de compras salvos neste aparelho. '
+              'da lista de compras salvos neste aparelho, além da assinatura e do histórico de uso online. '
               'Não será possível desfazer.',
             ),
             const SizedBox(height: 18),

@@ -1,3 +1,4 @@
+import { quota, checkAccess } from "./quota.js";
 import { BASE_SERVINGS, normalizeIngredientScaling, scaleRecipe } from "./recipe_scaling.js";
 import { buildRecipePrompt } from "./recipe_prompt.js";
 import { fitRecipeProportions } from "./recipe_proportions.js";
@@ -74,7 +75,7 @@ async function authenticate(request, env) {
     try { user = await response.json(); } catch (_) {
         return { error: json({ error: "Resposta de autenticação inválida." }, 503) };
     }
-    if (!validText(user?.id)) {
+    if (!validText(user?.id) || user.is_anonymous || !validText(user.email)) {
         return { error: json({ error: "Usuário não autenticado." }, 401) };
     }
     return { userId: user.id };
@@ -951,6 +952,13 @@ export default {
             return json({ error: "Não foi possível validar o limite de uso." }, 503);
         }
 
+        if (!isScaling && ((reference !== undefined && !validReference(reference)) ||
+            (body.proximidade !== undefined && proximity === null))) {
+            return json({ error: "Dados inválidos." }, 400);
+        }
+        const access = await checkAccess(request, env, auth.userId, isScaling);
+        if (access.error) return json({ error: access.error }, access.status);
+        if (access.result) return json(access.result);
         if (isScaling) {
             try {
                 let base = parseRecipe(
@@ -967,13 +975,6 @@ export default {
             } catch (_) {
                 return json({ error: "Não foi possível ajustar as porções desta receita." }, 400);
             }
-        }
-
-        if (reference !== undefined && !validReference(reference)) {
-            return json({ error: "Dados inválidos." }, 400);
-        }
-        if (body.proximidade !== undefined && proximity === null) {
-            return json({ error: "Dados de proximidade inválidos." }, 400);
         }
 
         let generationMode = chooseGenerationMode(
@@ -1136,13 +1137,22 @@ export default {
                 "ms"
             );
 
-            return json({
+            const result = {
                 receita: recipe,
                 receita_base: base,
                 modelo: MODEL,
                 modo: generationMode,
-            });
+            };
+            const debit = await quota(env, auth.userId, access.id, "commit", result);
+            if (debit.code === "replay" && debit.result) return json(debit.result);
+            if (debit.code !== "ok") throw new Error("Reserva expirada");
+            return json({ ...result, remaining: debit.remaining });
         } catch (error) {
+            try {
+                await quota(env, auth.userId, access.id, "release");
+            } catch {
+                console.warn("Reserva pendente de expiração automática");
+            }
             console.error("Chefim: falha na geração:", error);
             console.error(
                 "Tempo até a falha:",

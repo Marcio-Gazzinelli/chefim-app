@@ -9,6 +9,11 @@ class TermsScreen extends StatelessWidget {
     builder: (pageContext, refresh) => [
       subtitle('Conheça as condições de uso do protótipo Chefim.'),
       _legalSection(
+        icon: Icons.credit_card,
+        title: 'Planos simulados',
+        text: 'Os valores são demonstrativos. Não há cobrança. O consumo é diário por conta e reinicia à meia-noite de Brasília. Trocas não zeram o consumo.',
+      ),
+      _legalSection(
         icon: Icons.school_outlined,
         title: 'Projeto acadêmico',
         text:

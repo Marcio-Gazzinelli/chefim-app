@@ -10,17 +10,24 @@ extension _HomeScreen on _ChefimShellState {
     final attentionFilter = expired > 0
         ? PantryFilter.expired
         : expiring > 0
-            ? PantryFilter.expiring
-            : PantryFilter.all;
+        ? PantryFilter.expiring
+        : PantryFilter.all;
 
     return scroll([
       Row(
         children: [
           Expanded(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: 'Chefim', style: type(27, bold: true, color: green)),
-              TextSpan(text: '.', style: type(27, bold: true)),
-            ])),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Chefim',
+                    style: type(27, bold: true, color: green),
+                  ),
+                  TextSpan(text: '.', style: type(27, bold: true)),
+                ],
+              ),
+            ),
           ),
           IconButton(
             tooltip: 'Configurações de notificações',
@@ -45,14 +52,35 @@ extension _HomeScreen on _ChefimShellState {
             spacing: 12,
             runSpacing: 12,
             children: [
-              _homeAction(width, 'Vamos cozinhar', Icons.soup_kitchen_outlined,
-                  () => select(2), primaryAction: true),
-              _homeAction(width, 'Ver despensa', Icons.inventory_2_outlined,
-                  () => openPantry()),
-              _homeAction(width, 'Lista de compras', Icons.shopping_cart_outlined,
-                  () => open(ShoppingListPage(userId: currentUserId))),
-              _homeAction(width, 'Minhas receitas', Icons.bookmark_border_rounded,
-                  () => open(ScaledRecipesPage(userId: currentUserId))),
+              _homeAction(
+                width,
+                'Vamos cozinhar',
+                Icons.soup_kitchen_outlined,
+                () => select(2),
+                primaryAction: true,
+              ),
+              _homeAction(
+                width,
+                'Ver despensa',
+                Icons.inventory_2_outlined,
+                () => openPantry(),
+              ),
+              _homeAction(
+                width,
+                'Lista de compras',
+                _Plans.allows('shopping_list')
+                    ? Icons.shopping_cart_outlined
+                    : Icons.lock_outline,
+                () => premiumPage(true),
+              ),
+              _homeAction(
+                width,
+                'Minhas receitas',
+                _Plans.allows('save_recipes')
+                    ? Icons.bookmark_border_rounded
+                    : Icons.lock_outline,
+                () => premiumPage(false),
+              ),
             ],
           );
         },
@@ -67,7 +95,9 @@ extension _HomeScreen on _ChefimShellState {
           final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
           final naturalWidth = (constraints.maxWidth - 20) / 3;
           final minimumWidth = 140.0 * scale;
-          final width = naturalWidth > minimumWidth ? naturalWidth : minimumWidth;
+          final width = naturalWidth > minimumWidth
+              ? naturalWidth
+              : minimumWidth;
           final loading = productsLoading || productsError != null;
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -75,18 +105,37 @@ extension _HomeScreen on _ChefimShellState {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _homeStat(width, loading ? '…' : '${products.length}',
-                      'Produtos cadastrados', Icons.inventory_2_outlined,
-                      softGreen, darkGreen, PantryFilter.all),
+                  _homeStat(
+                    width,
+                    loading ? '…' : '${products.length}',
+                    'Produtos cadastrados',
+                    Icons.inventory_2_outlined,
+                    softGreen,
+                    darkGreen,
+                    PantryFilter.all,
+                  ),
                   const SizedBox(width: 10),
-                  _homeStat(width, loading ? '…' : '$expiring',
-                      'Perto de vencer', Icons.access_time_rounded,
-                      gold, nightMode.value ? const Color(0xFFFFD47A) : const Color(0xFF98620B),
-                      PantryFilter.expiring),
+                  _homeStat(
+                    width,
+                    loading ? '…' : '$expiring',
+                    'Perto de vencer',
+                    Icons.access_time_rounded,
+                    gold,
+                    nightMode.value
+                        ? const Color(0xFFFFD47A)
+                        : const Color(0xFF98620B),
+                    PantryFilter.expiring,
+                  ),
                   const SizedBox(width: 10),
-                  _homeStat(width, loading ? '…' : '$expired',
-                      'Produtos vencidos', Icons.event_busy_outlined,
-                      rose, red, PantryFilter.expired),
+                  _homeStat(
+                    width,
+                    loading ? '…' : '$expired',
+                    'Produtos vencidos',
+                    Icons.event_busy_outlined,
+                    rose,
+                    red,
+                    PantryFilter.expired,
+                  ),
                 ],
               ),
             ),
@@ -106,10 +155,7 @@ extension _HomeScreen on _ChefimShellState {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          greeting,
-          style: type(27, bold: true, color: textColor),
-        ),
+        Text(greeting, style: type(27, bold: true, color: textColor)),
         const SizedBox(height: 8),
         Text(
           'Eu sou o Chefim, seu companheiro na cozinha!',
@@ -165,7 +211,10 @@ extension _HomeScreen on _ChefimShellState {
   }
 
   Widget _homeAction(
-    double width, String label, IconData icon, VoidCallback onTap, {
+    double width,
+    String label,
+    IconData icon,
+    VoidCallback onTap, {
     bool primaryAction = false,
   }) {
     final foreground = primaryAction
@@ -189,7 +238,11 @@ extension _HomeScreen on _ChefimShellState {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 29, color: primaryAction ? foreground : darkGreen),
+                Icon(
+                  icon,
+                  size: 29,
+                  color: primaryAction ? foreground : darkGreen,
+                ),
                 const SizedBox(height: 12),
                 Text(label, style: type(16, bold: true, color: foreground)),
               ],
@@ -205,21 +258,25 @@ extension _HomeScreen on _ChefimShellState {
     final heading = productsLoading
         ? 'Consultando validade'
         : productsError != null
-            ? 'Acompanhe a validade'
-            : hasAttention ? 'Atenção à despensa!' : 'Tudo em dia!';
-    final expiredText = '$expired produto${expired == 1 ? '' : 's'} vencido${expired == 1 ? '' : 's'}';
-    final expiringText = '$expiring produto${expiring == 1 ? '' : 's'} perto de vencer';
+        ? 'Acompanhe a validade'
+        : hasAttention
+        ? 'Atenção à despensa!'
+        : 'Tudo em dia!';
+    final expiredText =
+        '$expired produto${expired == 1 ? '' : 's'} vencido${expired == 1 ? '' : 's'}';
+    final expiringText =
+        '$expiring produto${expiring == 1 ? '' : 's'} perto de vencer';
     final detail = productsLoading
         ? 'Carregando seus produtos…'
         : productsError != null
-            ? 'Não foi possível consultar a validade.'
-            : expired > 0 && expiring > 0
-                ? '$expiredText e $expiringText.'
-                : expired > 0
-                    ? '$expiredText.'
-                    : expiring > 0
-                        ? '$expiringText.'
-                        : 'Nenhum produto perto de vencer.';
+        ? 'Não foi possível consultar a validade.'
+        : expired > 0 && expiring > 0
+        ? '$expiredText e $expiringText.'
+        : expired > 0
+        ? '$expiredText.'
+        : expiring > 0
+        ? '$expiringText.'
+        : 'Nenhum produto perto de vencer.';
     return Material(
       color: hasAttention ? gold : softGreen,
       borderRadius: BorderRadius.circular(20),
@@ -231,8 +288,13 @@ extension _HomeScreen on _ChefimShellState {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(hasAttention ? Icons.warning_amber_rounded : Icons.event_available_outlined,
-                  size: 29, color: hasAttention ? red : darkGreen),
+              Icon(
+                hasAttention
+                    ? Icons.warning_amber_rounded
+                    : Icons.event_available_outlined,
+                size: 29,
+                color: hasAttention ? red : darkGreen,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -242,7 +304,10 @@ extension _HomeScreen on _ChefimShellState {
                     const SizedBox(height: 5),
                     Text(detail, style: type(14)),
                     const SizedBox(height: 8),
-                    Text('Ver produtos', style: type(14, bold: true, color: darkGreen)),
+                    Text(
+                      'Ver produtos',
+                      style: type(14, bold: true, color: darkGreen),
+                    ),
                   ],
                 ),
               ),
@@ -254,8 +319,15 @@ extension _HomeScreen on _ChefimShellState {
     );
   }
 
-  Widget _homeStat(double width, String value, String label, IconData icon,
-      Color background, Color foreground, PantryFilter filter) {
+  Widget _homeStat(
+    double width,
+    String value,
+    String label,
+    IconData icon,
+    Color background,
+    Color foreground,
+    PantryFilter filter,
+  ) {
     return SizedBox(
       width: width,
       child: Material(

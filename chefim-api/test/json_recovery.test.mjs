@@ -16,7 +16,7 @@ test("uma resposta com vírgula ausente e marcador não listado é entregue com 
     const originalFetch = globalThis.fetch;
     const originalLog = console.log;
     const logs = [];
-    globalThis.fetch = async () => Response.json({ id: "test-user" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     console.log = (...args) => { logs.push(args); };
     let calls = 0;
     const recipe = {
@@ -26,14 +26,14 @@ test("uma resposta com vírgula ausente e marcador não listado é entregue com 
     };
     const invalid = JSON.stringify(recipe).replace('Corte {{ingrediente:Batata}}.","Junte', 'Corte {{ingrediente:Batata}}." "Junte');
     const env = {
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async () => { calls++; return { choices: [{ finish_reason: "stop", message: { content: invalid } }] }; } },
     };
     try {
         const selected = recipe.ingredientes.map(({ nome }) => ({ nome }));
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "referencia", produtos: selected, porcoes: 2,
                 referencia: { id: "themealdb_12345", nome: "Legumes de referência", ingredientes: ["Potato", "Tomato", "Carrot"], preparo: ["Cook in a pan."] },
                 proximidade: { confianca: 0.9, metodo: "molho/panela", ingredientes_cobertos: selected.map(p => p.nome) } }),

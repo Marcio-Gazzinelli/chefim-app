@@ -7,8 +7,9 @@ extension _RecipesScreen on _ChefimShellState {
       userId: currentUserId,
       loading: productsLoading,
       error: productsError,
+      authorize: authorizeRecipe,
       onRetry: loadProducts,
-      onSaved: () => open(ScaledRecipesPage(userId: currentUserId)),
+      onSaved: () => premiumPage(false),
       onOpenPantry: () => openPantry(),
     );
   }
@@ -44,6 +45,7 @@ class _RecipeIngredientsScreen extends StatefulWidget {
     required this.userId,
     required this.loading,
     required this.error,
+    required this.authorize,
     required this.onRetry,
     required this.onSaved,
     required this.onOpenPantry,
@@ -53,6 +55,7 @@ class _RecipeIngredientsScreen extends StatefulWidget {
   final int? userId;
   final bool loading;
   final String? error;
+  final Future<bool> Function() authorize;
   final VoidCallback onRetry;
   final VoidCallback onSaved;
   final VoidCallback onOpenPantry;
@@ -117,7 +120,7 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
   void didUpdateWidget(covariant _RecipeIngredientsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.userId != widget.userId) {
+    if (!_recipeFlowOpen && oldWidget.userId != widget.userId) {
       _selectedKeys.clear();
     }
 
@@ -189,11 +192,25 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     setState(() => _recipeFlowOpen = true);
 
     try {
+      if (!await widget.authorize() || !mounted) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || widget.userId == null) return;
+      final active = {
+        for (final p in widget.products.where(_canSelect)) _productKey(p): p,
+      };
+      final after = selected
+          .map((p) => active[_productKey(p)])
+          .whereType<Product>()
+          .toList();
+      if (after.length != selected.length) {
+        _message(context, 'Selecione os produtos da sua conta para continuar.');
+        return;
+      }
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => RecipeLoadingScreen(
             onGenerationStarted: AdMobService.instance.showReadyAd,
-            products: selected,
+            products: after,
             servings: servings,
             pantryProducts: widget.products,
             userId: widget.userId,
@@ -244,9 +261,16 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
         action: IconButton(
           tooltip: 'Receitas salvas',
           onPressed: widget.onSaved,
-          icon: Icon(Icons.bookmark_border_rounded, color: darkGreen, size: 27),
+          icon: Icon(
+            _Plans.allows('save_recipes')
+                ? Icons.bookmark_border_rounded
+                : Icons.lock_outline,
+            color: darkGreen,
+            size: 27,
+          ),
         ),
       ),
+      if (widget.userId != null) _Plans.summary(context),
       if (widget.loading)
         const Padding(
           padding: EdgeInsets.all(32),
@@ -617,4 +641,3 @@ class _RecipeIngredientsScreenState extends State<_RecipeIngredientsScreen> {
     );
   }
 }
-

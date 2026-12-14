@@ -134,6 +134,18 @@ class AiRecipeService {
   static final instance = AiRecipeService._();
   final Map<bool, DateTime> _blockedUntil = {};
 
+  static String newKey() {
+    final random = math.Random.secure();
+    return [8, 4, 4, 4, 12]
+        .map(
+          (len) => List.generate(
+            len,
+            (_) => random.nextInt(16).toRadixString(16),
+          ).join(),
+        )
+        .join('-');
+  }
+
   void checkRateLimit({bool scaling = false}) {
     final until = _blockedUntil[scaling];
     if (until != null) {
@@ -155,7 +167,8 @@ class AiRecipeService {
 
   bool _hasConfirmedStockQuantity(Product product) {
     final normalizedUnit = product.unit.trim().toLowerCase();
-    final usesLegacyDefault = product.quantity == 1 &&
+    final usesLegacyDefault =
+        product.quantity == 1 &&
         const {'unidade', 'unidades', 'un', 'und'}.contains(normalizedUnit) &&
         !product.hasPackageInfo;
 
@@ -169,12 +182,14 @@ class AiRecipeService {
     required List<Product> products,
     required Recipe reference,
     required int servings,
+    String? requestKey,
     Map<String, Object>? proximity,
   }) async {
     return _generateRecipe(
       products: products,
       servings: servings,
       reference: reference,
+      requestKey: requestKey,
       proximity: proximity,
     );
   }
@@ -182,10 +197,12 @@ class AiRecipeService {
   Future<AiGeneratedRecipe> generateDirectRecipe({
     required List<Product> products,
     required int servings,
+    String? requestKey,
   }) {
     return _generateRecipe(
       products: products,
       servings: servings,
+      requestKey: requestKey,
     );
   }
 
@@ -193,6 +210,7 @@ class AiRecipeService {
     required List<Product> products,
     required int servings,
     Recipe? reference,
+    String? requestKey,
     Map<String, Object>? proximity,
   }) async {
     if (servings < 1 || servings > 50) {
@@ -252,11 +270,10 @@ class AiRecipeService {
               : null,
           'preparo': reference.steps,
         },
-      if (reference != null && proximity != null)
-        'proximidade': proximity,
+      if (reference != null && proximity != null) 'proximidade': proximity,
     };
 
-    return _requestRecipe(payload, servings);
+    return _requestRecipe(payload, servings, requestKey: requestKey);
   }
 
   Future<AiGeneratedRecipe> scaleRecipe(
@@ -267,16 +284,18 @@ class AiRecipeService {
     if (data == null) {
       throw StateError('A receita-base não está disponível.');
     }
-    return _requestRecipe(
-      {...data, 'modo': 'escala', 'porcoes': servings},
-      servings,
-    );
+    return _requestRecipe({
+      ...data,
+      'modo': 'escala',
+      'porcoes': servings,
+    }, servings);
   }
 
   Future<AiGeneratedRecipe> _requestRecipe(
     Map<String, dynamic> payload,
-    int servings,
-  ) async {
+    int servings, {
+    String? requestKey,
+  }) async {
     final scaling = payload['modo'] == 'escala';
     checkRateLimit(scaling: scaling);
     // Para builds de distribuição, passe CHEFIM_API_URL via --dart-define.
@@ -291,43 +310,37 @@ class AiRecipeService {
 
     final supabase = Supabase.instance.client;
 
-    var session = supabase.auth.currentSession;
-
-    // Cria uma identidade anônima somente quando necessário.
-    if (session == null) {
-      try {
-        final response = await supabase.auth.signInAnonymously();
-        session = response.session;
-      } catch (error) {
-        debugPrint('Chefim: erro na autenticação anônima: $error');
-
-        throw StateError(
-          'Não foi possível conectar ao serviço de receitas. '
-          'Tente novamente.',
-        );
-      }
+    final session = supabase.auth.currentSession;
+    if (session == null || session.user.isAnonymous) {
+      throw StateError('Entre na sua conta para gerar receitas.');
     }
-
-    if (session == null) {
-      throw StateError('Não foi possível iniciar a sessão de receitas.');
-    }
-
+    final requestId = requestKey ?? newKey();
     final uri = apiUri.resolve('/recipes/adapt');
 
-    final response = await http
+    Future<http.Response> send() => http
         .post(
           uri,
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
+            'Idempotency-Key': requestId,
             'Authorization': 'Bearer ${session.accessToken}',
           },
           body: jsonEncode(payload),
         )
         .timeout(const Duration(seconds: 90));
 
+    late http.Response response;
+    try {
+      response = await send();
+    } on http.ClientException {
+      response = await send();
+    }
+    if (!scaling) _Plans.refresh();
     if (response.statusCode == 429) {
       final seconds = int.tryParse(response.headers['retry-after'] ?? '');
-      final delay = Duration(seconds: seconds != null && seconds > 0 ? seconds : 60);
+      final delay = Duration(
+        seconds: seconds != null && seconds > 0 ? seconds : 60,
+      );
       _blockedUntil[scaling] = DateTime.now().add(delay);
       throw AiRecipeRateLimitException(delay);
     }

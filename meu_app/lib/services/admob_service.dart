@@ -34,7 +34,9 @@ class AdMobService {
   bool _loadingAd = false;
   bool _showingAd = false;
 
+  bool allowed = false;
   bool get _enabled =>
+      allowed &&
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
       (kReleaseMode || _preview);
@@ -51,7 +53,8 @@ class AdMobService {
         }
         _consentChecked = true;
       }
-      _mayRequest = !kReleaseMode ||
+      _mayRequest =
+          !kReleaseMode ||
           await ads.ConsentInformation.instance.canRequestAds();
       if (!_mayRequest) {
         _discardReadyAd();
@@ -100,8 +103,8 @@ class AdMobService {
     return completed.future;
   }
 
-  bool get _expired => _loadedAt == null ||
-      _clock.elapsed - _loadedAt! >= _maxAdAge;
+  bool get _expired =>
+      _loadedAt == null || _clock.elapsed - _loadedAt! >= _maxAdAge;
 
   void _discardReadyAd() {
     final ad = _readyAd;
@@ -111,12 +114,20 @@ class AdMobService {
   }
 
   Future<void> _preloadAd() async {
-    if (!_mayRequest || !_sdkInitialized || _loadingAd || _showingAd) return;
+    if (!allowed ||
+        !_mayRequest ||
+        !_sdkInitialized ||
+        _loadingAd ||
+        _showingAd) {
+      return;
+    }
     if (_readyAd != null && !_expired) return;
     _discardReadyAd();
     final previousAttempt = _lastLoadAttempt;
     if (previousAttempt != null &&
-        _clock.elapsed - previousAttempt < _retryInterval) return;
+        _clock.elapsed - previousAttempt < _retryInterval) {
+      return;
+    }
 
     _loadingAd = true;
     _lastLoadAttempt = _clock.elapsed;
@@ -151,7 +162,9 @@ class AdMobService {
   void showReadyAd() {
     if (!_enabled || !_mayRequest || _preparing || _showingAd) return;
     final lastShown = _lastShownAt;
-    final interval = Duration(seconds: _intervalSeconds < 0 ? 0 : _intervalSeconds);
+    final interval = Duration(
+      seconds: _intervalSeconds < 0 ? 0 : _intervalSeconds,
+    );
     if (lastShown != null && _clock.elapsed - lastShown < interval) return;
 
     final ad = _readyAd;

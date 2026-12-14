@@ -94,17 +94,17 @@ test("identifica componente sugerido sem preparo, mas aceita calda preparada", (
 
 test("adaptação corrige calda ausente da referência dentro das duas tentativas", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     const calls = [];
     const selected = [{ nome: "Cenoura" }, { nome: "Fermento químico" }, { nome: "Chocolate em pó" }];
     const env = {
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async (_model, request) => { calls.push(JSON.parse(request.messages[1].content)); return { response: carrotCake(calls.length === 2) }; } },
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "referencia", produtos: selected, porcoes: 2,
                 referencia: { nome: "Carrot cake", ingredientes: ["Carrot", "Baking powder", "Chocolate powder"], preparo: ["Bake the cake."] },
                 proximidade: { confianca: 0.9, metodo: "massa/forno", ingredientes_cobertos: selected.map(p => p.nome) } }),
@@ -120,17 +120,17 @@ test("adaptação corrige calda ausente da referência dentro das duas tentativa
 
 test("componente ainda incompleto não bloqueia a receita inteira nem cria terceira tentativa", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     let calls = 0;
     const selected = [{ nome: "Cenoura" }, { nome: "Fermento químico" }, { nome: "Chocolate em pó" }];
     const env = {
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async () => { calls++; return { response: carrotCake(false) }; } },
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "direta", produtos: selected, porcoes: 2 }),
         }), env);
         assert.equal(response.status, 200);
@@ -142,19 +142,19 @@ test("componente ainda incompleto não bloqueia a receita inteira nem cria terce
 
 test("rota normaliza a flag por_leva sem repetir a consulta ao modelo", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     let calls = 0;
     const recipe = goodRecipe();
     recipe.ingredientes[0].por_leva = true;
     recipe.ingredientes.push({ nome: "Sal", quantidade: "a gosto", unidade: "", origem: "adicional", funcao: "ajuste", por_leva: "false" });
     const env = {
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async () => { calls++; return { response: recipe }; } },
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "direta", produtos: products, porcoes: 5 }),
         }), env);
         assert.equal(response.status, 200);
@@ -295,7 +295,7 @@ test("preserva ingrediente selecionado ou potencialmente incluído em instruçã
 
 test("rota entrega receita com os dois avisos sem realizar outra chamada à IA", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     let aiCalls = 0;
     const recipe = {
         nome: "Chocolate quente", porcoes: 2, porcoes_por_leva: 4,
@@ -308,13 +308,13 @@ test("rota entrega receita com os dois avisos sem realizar outra chamada à IA",
     };
     const env = {
         SUPABASE_URL: "https://example.supabase.co",
-        SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async () => { aiCalls++; return { response: recipe }; } },
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "direta", porcoes: 2, produtos: [{ nome: "Leite" }, { nome: "Chocolate em pó" }] }),
         }), env);
         assert.equal(response.status, 200);
@@ -409,11 +409,11 @@ test("massa/forno é uma técnica de forno compatível com o backend", () => {
 
 test("aceita adaptação com técnica diferente sem nova chamada à IA", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     const calls = [];
     const env = {
         SUPABASE_URL: "https://example.supabase.co",
-        SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async (_model, request) => {
             calls.push(JSON.parse(request.messages[1].content));
@@ -424,7 +424,7 @@ test("aceita adaptação com técnica diferente sem nova chamada à IA", async (
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "referencia", produtos: products, porcoes: 4, referencia: reference,
                 proximidade: { confianca: 0.9, metodo: "molho/panela", ingredientes_cobertos: products.map(p => p.nome) } }),
         }), env);
@@ -441,7 +441,7 @@ test("aceita adaptação com técnica diferente sem nova chamada à IA", async (
 
 test("entrega batata, tomate e cenoura mesmo com a nona etapa vazia e técnica diferente", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     let calls = 0;
     const selected = ["Batata", "Tomate", "Cenoura"].map(nome => ({ nome }));
     const recipe = {
@@ -452,13 +452,13 @@ test("entrega batata, tomate e cenoura mesmo com a nona etapa vazia e técnica d
         observacoes: [],
     };
     const env = {
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async () => { calls++; return { response: recipe }; } },
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "referencia", produtos: selected, porcoes: 2,
                 referencia: { nome: "Roasted vegetables", ingredientes: ["Potato", "Tomato", "Carrot"], preparo: ["Roast in the oven."] },
                 proximidade: { confianca: 0.9, metodo: "forno", ingredientes_cobertos: selected.map(p => p.nome) } }),
@@ -474,7 +474,7 @@ test("entrega batata, tomate e cenoura mesmo com a nona etapa vazia e técnica d
 
 test("mantém referência Shchi quando a IA marcou os legumes selecionados como adicionais", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     let calls = 0;
     const selected = [{ nome: "Batata", categoria: "batata", quantidade: 100, unidade: "g" }, { nome: "Tomate", categoria: "tomate" }, { nome: "Cenoura", categoria: "cenoura" }];
     const recipe = {
@@ -483,13 +483,13 @@ test("mantém referência Shchi quando a IA marcou os legumes selecionados como 
         preparo: ["Aqueça uma panela.", "Adicione {{ingrediente:Batatas}} em cubos, {{ingrediente:Tomate fresco}} e {{ingrediente:Cenouras}}.", "Cozinhe até ficarem macias e sirva."], observacoes: [],
     };
     const env = {
-        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_URL: "https://example.supabase.co", SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async () => { calls++; return { response: recipe }; } },
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({ modo: "referencia", produtos: selected, porcoes: 2,
                 referencia: { id: "themealdb_53077", nome: "Cabbage Soup (Shchi)", ingredientes: ["Potatoes", "Tomatoes", "Carrots"], preparo: ["Cook in a pan."] },
                 proximidade: { confianca: 0.9, metodo: "molho/panela", ingredientes_cobertos: selected.map(p => p.nome) } }),
@@ -536,11 +536,11 @@ test("traduz ingredientes adicionais da referência inglesa e preserva seus marc
 test("rota gera diretamente e escala a mesma receita-base", async () => {
     const originalFetch = globalThis.fetch;
     let requestSentToAi;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
 
     const env = {
         SUPABASE_URL: "https://example.supabase.co",
-        SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: {
             limit: async () => ({ success: true }),
         },
@@ -564,7 +564,7 @@ test("rota gera diretamente e escala a mesma receita-base", async () => {
             new Request("https://chefim.test/recipes/adapt", {
                 method: "POST",
                 headers: {
-                    Authorization: "Bearer valid-token",
+                    Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(),
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
@@ -597,13 +597,13 @@ test("rota gera diretamente e escala a mesma receita-base", async () => {
 
 test("separa o limite de geração do ajuste de porções e informa Retry-After", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     let generationChecks = 0;
     let scalingChecks = 0;
     let aiCalls = 0;
     const env = {
         SUPABASE_URL: "https://example.supabase.co",
-        SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => {
             generationChecks++;
             return { success: false };
@@ -616,7 +616,7 @@ test("separa o limite de geração do ajuste de porções e informa Retry-After"
     };
     const request = (body) => new Request("https://chefim.test/recipes/adapt", {
         method: "POST",
-        headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
     try {
@@ -642,7 +642,7 @@ test("separa o limite de geração do ajuste de porções e informa Retry-After"
 
 test("corrige receita com chocolate em pó sem transformar embalagens em gramas", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => Response.json({ id: "user-1" });
+    globalThis.fetch = async url => Response.json(String(url).includes("rpc") ? {code:"ok"} : {id:"user-1", email:"test@example.com"});
     const calls = [];
     const chocolate = {
         nome: "Chocolate em pó", categoria: "chocolate", variedade: "em_po",
@@ -660,7 +660,7 @@ test("corrige receita com chocolate em pó sem transformar embalagens em gramas"
     };
     const env = {
         SUPABASE_URL: "https://example.supabase.co",
-        SUPABASE_PUBLISHABLE_KEY: "public-key",
+        SUPABASE_PUBLISHABLE_KEY: "public-key", SUPABASE_SERVICE_ROLE_KEY: "test",
         RECIPE_RATE_LIMITER: { limit: async () => ({ success: true }) },
         AI: { run: async (_model, request) => {
             calls.push(JSON.parse(request.messages[1].content));
@@ -674,7 +674,7 @@ test("corrige receita com chocolate em pó sem transformar embalagens em gramas"
     };
     try {
         const response = await worker.fetch(new Request("https://chefim.test/recipes/adapt", {
-            method: "POST", headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+            method: "POST", headers: { Authorization: "Bearer valid-token", "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" },
             body: JSON.stringify({
                 modo: "referencia", produtos: [chocolate, milk], porcoes: 4,
                 referencia: { nome: "Hot chocolate", ingredientes: ["Cocoa powder", "Milk"], preparo: ["Heat milk", "Add cocoa", "Stir"] },

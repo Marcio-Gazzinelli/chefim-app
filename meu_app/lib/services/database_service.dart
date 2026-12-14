@@ -7,7 +7,7 @@ class DatabaseService {
 
   static const String _databaseName = 'chefim.db';
 
-  static const int _databaseVersion = 10;
+  static const int _databaseVersion = 11;
 
   static const String _usersTable = 'users';
 
@@ -20,25 +20,54 @@ class DatabaseService {
   Database? _database;
   final recipeStockRevision = ValueNotifier<int>(0);
 
-  Future<void> consumeRecipeStock(int? userId, Map<Product, double> balances) async {
+  Future<void> consumeRecipeStock(
+    int? userId,
+    Map<Product, double> balances,
+  ) async {
     final db = await database;
     await db.transaction((txn) async {
       for (final entry in balances.entries) {
         final p = entry.key;
         final after = entry.value;
-        if (p.id == null || p.userId != userId || (p.days ?? 0) < 0 ||
-            !after.isFinite || after < 0 || after >= p.quantity) {
+        if (p.id == null ||
+            p.userId != userId ||
+            (p.days ?? 0) < 0 ||
+            !after.isFinite ||
+            after < 0 ||
+            after >= p.quantity) {
           throw StateError('Baixa inválida.');
         }
-        const where = 'id = ? AND user_id IS ? AND quantity = ? AND name = ? AND unit = ? AND expiry_date IS ? AND package_size IS ? AND package_count IS ?';
-        final whereArgs = [p.id, userId, p.quantity, p.name, p.unit, p.toMap()['expiry_date'], p.packageSize, p.packageCount];
+        const where =
+            'id = ? AND user_id IS ? AND quantity = ? AND name = ? AND unit = ? AND expiry_date IS ? AND package_size IS ? AND package_count IS ?';
+        final whereArgs = [
+          p.id,
+          userId,
+          p.quantity,
+          p.name,
+          p.unit,
+          p.toMap()['expiry_date'],
+          p.packageSize,
+          p.packageCount,
+        ];
         final changes = after == 0
-            ? await txn.delete(_productsTable, where: where, whereArgs: whereArgs)
-            : await txn.update(_productsTable, {
-                'quantity': after,
-                if (p.hasPackageInfo) 'package_count': (after / p.packageSize!).ceil(),
-              }, where: where, whereArgs: whereArgs);
-        if (changes != 1) throw StateError('A despensa mudou. Reabra a prévia.');
+            ? await txn.delete(
+                _productsTable,
+                where: where,
+                whereArgs: whereArgs,
+              )
+            : await txn.update(
+                _productsTable,
+                {
+                  'quantity': after,
+                  if (p.hasPackageInfo)
+                    'package_count': (after / p.packageSize!).ceil(),
+                },
+                where: where,
+                whereArgs: whereArgs,
+              );
+        if (changes != 1) {
+          throw StateError('A despensa mudou. Reabra a prévia.');
+        }
       }
     });
     recipeStockRevision.value++;
@@ -117,13 +146,26 @@ class DatabaseService {
           await _upgradeToVersion8(db);
         }
 
+        if (oldVersion < 11) {
+          final cols = await db.rawQuery('PRAGMA table_info(users)');
+          if (!cols.any((col) => col['name'] == 'remote_id')) {
+            await db.execute('ALTER TABLE users ADD COLUMN remote_id TEXT');
+          }
+          await db.execute(
+            'CREATE UNIQUE INDEX IF NOT EXISTS remote_users ON users(remote_id)',
+          );
+        }
         if (oldVersion < 9) {
           await db.delete(_productsTable, where: 'quantity <= 0');
         }
         if (oldVersion < 10) {
-          final columns = await db.rawQuery('PRAGMA table_info($_shoppingTable)');
+          final columns = await db.rawQuery(
+            'PRAGMA table_info($_shoppingTable)',
+          );
           if (!columns.any((column) => column['name'] == 'package_count')) {
-            await db.execute('ALTER TABLE $_shoppingTable ADD COLUMN package_count INTEGER NOT NULL DEFAULT 1');
+            await db.execute(
+              'ALTER TABLE $_shoppingTable ADD COLUMN package_count INTEGER NOT NULL DEFAULT 1',
+            );
           }
         }
 
@@ -146,6 +188,7 @@ class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+ remote_id TEXT UNIQUE,
         password_hash TEXT NOT NULL,
         created_at INTEGER NOT NULL
       )

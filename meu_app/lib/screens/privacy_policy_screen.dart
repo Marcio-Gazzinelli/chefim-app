@@ -12,7 +12,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         icon: Icons.phone_android_outlined,
         title: 'Armazenamento local',
         text:
-            'A conta, os produtos da despensa e os itens da lista de compras '
+            'Os produtos da despensa e os itens da lista de compras '
             'são armazenados somente neste dispositivo por meio do SQLite. '
             'As preferências do aplicativo, como tema e alertas, são '
             'salvas localmente com Shared Preferences.',
@@ -20,10 +20,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       _legalSection(
         icon: Icons.cloud_off_outlined,
         title: 'Envio de dados',
-        text:
-            'Na versão atual, o Chefim não envia os dados da despensa, '
-            'da lista de compras ou das configurações para servidores '
-            'externos.',
+        text: 'Os ingredientes e as porções são processados pelo serviço de receitas na Cloudflare. O Supabase registra a assinatura, o consumo e temporariamente o resultado para evitar duplicidade. O catálogo pode receber sugestões e imagens de rótulos. O plano gratuito pode exibir anúncios do AdMob.',
       ),
       _legalSection(
         icon: Icons.camera_alt_outlined,
@@ -36,11 +33,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       _legalSection(
         icon: Icons.account_circle_outlined,
         title: 'Cadastro e login',
-        text:
-            'A senha não é salva em texto legível: o aplicativo armazena '
-            'somente um hash com salt para validar o login. Nesta versão, '
-            'não existe conta remota, recuperação de senha nem sincronização '
-            'entre dispositivos.',
+        text: 'O Supabase Auth gerencia e-mail, senha, sessão e recuperação. O nome e o plano são vinculados à conta. A despensa e as receitas salvas permanecem locais.',
       ),
       _legalSection(
         icon: Icons.delete_outline,

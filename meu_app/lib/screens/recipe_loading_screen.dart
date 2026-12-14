@@ -4,12 +4,16 @@ class RecipeLoadingScreen extends StatefulWidget {
   const RecipeLoadingScreen({
     super.key,
     this.onGenerationStarted,
+    this.ranked,
+    this.offset = 0,
     required this.products,
     required this.pantryProducts,
     required this.userId,
     required this.servings,
   });
 
+  final List<TheMealDbRankedRecipe>? ranked;
+  final int offset;
   final VoidCallback? onGenerationStarted;
   final List<Product> products;
   final List<Product> pantryProducts;
@@ -21,6 +25,7 @@ class RecipeLoadingScreen extends StatefulWidget {
 }
 
 class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
+  final _requestKey = AiRecipeService.newKey();
   String _stage = 'Preparando os ingredientes';
   String? _notice;
   String? _error;
@@ -94,10 +99,12 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       List<TheMealDbRankedRecipe> ranking = const [];
 
       try {
-        ranking = await TheMealDbRankingService.instance.searchAndRankProducts(
-          products: recognized,
-          pantryProducts: widget.pantryProducts,
-        );
+        ranking =
+            widget.ranked ??
+            await TheMealDbRankingService.instance.searchAndRankProducts(
+              products: recognized,
+              pantryProducts: widget.pantryProducts,
+            );
       } catch (error) {
         debugPrint(
           'Chefim: referências indisponíveis; usando geração direta: $error',
@@ -106,15 +113,10 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
 
       if (!_isActive) return;
 
-      TheMealDbRankedRecipe? trustedReference;
-
-      for (final candidate in ranking) {
-        if (candidate.isTrustedReference) {
-          trustedReference = candidate;
-          break;
-        }
-      }
-
+      final trustedReference = ranking
+          .where((r) => r.isTrustedReference)
+          .skip(widget.offset)
+          .firstOrNull;
       late final AiGeneratedRecipe recipe;
 
       if (trustedReference == null) {
@@ -129,6 +131,7 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
 
         recipe = await AiRecipeService.instance.generateDirectRecipe(
           products: recognized,
+          requestKey: _requestKey,
           servings: widget.servings,
         );
       } else {
@@ -151,6 +154,15 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
         MaterialPageRoute<void>(
           builder: (_) => RecipeResultScreen(
             recipe: recipe,
+            nextRecipe: RecipeLoadingScreen(
+              products: widget.products,
+              pantryProducts: widget.pantryProducts,
+              userId: widget.userId,
+              servings: widget.servings,
+              onGenerationStarted: widget.onGenerationStarted,
+              ranked: ranking,
+              offset: widget.offset + 1,
+            ),
             notice: _notice,
             userId: widget.userId,
             pantryProducts: widget.pantryProducts,
@@ -178,7 +190,9 @@ class _RecipeLoadingScreenState extends State<RecipeLoadingScreen> {
       if (ModalRoute.of(context)?.isCurrent != true) return;
 
       setState(() {
-        _error = 'Não foi possível gerar sua receita. Tente novamente.';
+        _error = error is StateError
+            ? error.message
+            : 'Não foi possível gerar sua receita. Tente novamente.';
         _canRetry = true;
       });
     } finally {

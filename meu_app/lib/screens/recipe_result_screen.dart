@@ -8,6 +8,7 @@ class RecipeResultScreen extends StatefulWidget {
     required this.pantryProducts,
     this.notice,
     this.savedRecipeId,
+    this.nextRecipe,
   });
 
   final AiGeneratedRecipe recipe;
@@ -15,6 +16,7 @@ class RecipeResultScreen extends StatefulWidget {
   final List<Product> pantryProducts;
   final String? notice;
   final int? savedRecipeId;
+  final RecipeLoadingScreen? nextRecipe;
 
   @override
   State<RecipeResultScreen> createState() => _RecipeResultScreenState();
@@ -31,13 +33,26 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
   }
 
   late AiGeneratedRecipe recipe = widget.recipe;
+  bool _next = false;
+  Future<void> _another() async {
+    if (_next || _openingStock || _saving || _adjusting) return;
+    setState(() => _next = true);
+    if (!await _Plans.generation(context) || !mounted) {
+      if (mounted) setState(() => _next = false);
+      return;
+    }
+    Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(builder: (_) => widget.nextRecipe!),
+    );
+  }
+
   bool _adjusting = false;
   bool _openingStock = false;
   bool _stockUpdated = false;
   late List<Product> _stock = widget.pantryProducts;
 
   Future<void> _updateStock() async {
-    if (_openingStock || _stockUpdated || _adjusting) return;
+    if (_next || _openingStock || _stockUpdated || _adjusting) return;
     setState(() => _openingStock = true);
     try {
       final stock = await DatabaseService.instance.getProducts(
@@ -88,6 +103,9 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
     setState(() => _adjusting = true);
 
     try {
+      if (!await _Plans.permission(context, 'recipe_scaling') || !mounted) {
+        return;
+      }
       final updated = await AiRecipeService.instance.scaleRecipe(
         recipe,
         servings,
@@ -129,6 +147,10 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
     setState(() => _saving = true);
 
     try {
+      if (!await _Plans.permission(context, 'save_recipes') || !mounted) {
+        if(mounted)setState(()=>_saving=false);
+        return;
+      }
       await DatabaseService.instance.insertSavedRecipe(
         userId: widget.userId,
         recipe: recipe,
@@ -341,7 +363,13 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Ajustar porções'),
+                Expanded(
+                  child: Text(
+                    _Plans.allows('recipe_scaling')
+                        ? 'Ajustar porções'
+                        : '🔒 Ajustar porções',
+                  ),
+                ),
                 DropdownButton<int>(
                   value: recipe.servings,
                   items: [
@@ -411,15 +439,40 @@ class _RecipeResultScreenState extends State<RecipeResultScreen> {
             icon: Icons.info_outline,
           ),
           const SizedBox(height: 20),
+          if (widget.nextRecipe != null) ...[
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.primaryContainer,
+                foregroundColor: colors.onPrimaryContainer,
+              ),
+              onPressed: _next || _stockUpdated || _adjusting || _saving
+                  ? null
+                  : _another,
+              icon: _next
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.autorenew),
+              label: Text(_next ? 'Gerando...' : 'Gerar outra receita'),
+            ),
+            const SizedBox(height: 10),
+          ],
           FilledButton.icon(
-            onPressed: _saved || _saving ? null : _saveRecipe,
+            onPressed: _next || _saved || _saving ? null : _saveRecipe,
             icon: _saving
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(_saved ? Icons.bookmark : Icons.bookmark_add_outlined),
+                : Icon(
+                    !_Plans.allows('save_recipes')
+                        ? Icons.lock_outline
+                        : _saved
+                        ? Icons.bookmark
+                        : Icons.bookmark_add_outlined,
+                  ),
             label: Text(
               _saving
                   ? 'Salvando...'

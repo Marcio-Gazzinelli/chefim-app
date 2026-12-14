@@ -55,7 +55,9 @@ class NotificationScheduler {
         NotificationService.shoppingEndId,
       );
 
-      if (!await _preferences.getShoppingNotifications()) {
+      if (userId == null ||
+          !_Plans.allows('shopping_list') ||
+          !await _preferences.getShoppingNotifications()) {
         return;
       }
 

@@ -34,6 +34,7 @@ extension _ProfileScreen on _ChefimShellState {
         ],
       ),
     ),
+    if (currentUserId != null) _Plans.summary(context, full: true),
     const SizedBox(height: 22),
     Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 9),
@@ -57,13 +58,17 @@ extension _ProfileScreen on _ChefimShellState {
             ),
           menu(
             'Lista de compras',
-            Icons.shopping_cart_outlined,
-            () => open(ShoppingListPage(userId: currentUserId)),
+            _Plans.allows('shopping_list')
+                ? Icons.shopping_cart_outlined
+                : Icons.lock_outline,
+            () => premiumPage(true),
           ),
           menu(
             'Minhas receitas',
-            Icons.bookmark_border_rounded,
-            () => open(ScaledRecipesPage(userId: currentUserId)),
+            _Plans.allows('save_recipes')
+                ? Icons.bookmark_border_rounded
+                : Icons.lock_outline,
+            () => premiumPage(false),
           ),
           menu(
             'Notificações',

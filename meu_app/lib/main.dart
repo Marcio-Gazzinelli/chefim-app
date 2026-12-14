@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:bcrypt/bcrypt.dart';
 import 'package:flutter/foundation.dart'
@@ -23,6 +24,8 @@ import 'package:timezone/timezone.dart' as tz;
 import 'services/admob_service.dart';
 
 part 'core/app_theme.dart';
+part 'services/chefim_auth.dart';
+part 'screens/plans_screen.dart';
 
 part 'models/app_user.dart';
 part 'models/catalog_product.dart';
